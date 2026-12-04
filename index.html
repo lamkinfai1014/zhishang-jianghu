@@ -210,6 +210,13 @@ body{display:flex;justify-content:center}
 .tal-row:hover,.tal-row.sel{background:rgba(200,164,92,.1)}
 .tal-n{opacity:.6;margin-left:8px;font-size:11px}
 .tal-hint{opacity:.55;font-size:11px}
+
+.objbar{display:flex;gap:8px;align-items:baseline;padding:7px 14px;border-bottom:1px solid rgba(200,164,92,.12);font-size:11.5px;color:#9d9585;line-height:1.5;cursor:pointer}
+.objbar b{color:#c8a45c;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.objbar span{opacity:.85;flex:1;min-width:0}
+.grp-h{display:flex;align-items:center;gap:9px;margin:13px 0 7px;font-size:10.5px;letter-spacing:.22em;color:#8c8473}
+.grp-h i{flex:1;height:1px;background:rgba(200,164,92,.16);font-style:normal}
+.scene-h em{display:block;margin-top:4px;font-size:10.5px;letter-spacing:.16em;color:#7e7666;font-style:normal}
 </style>
 </head>
 <body>
@@ -239,6 +246,9 @@ body{display:flex;justify-content:center}
     <button class="tool" id="btnCodex">紙譜</button>
     <button class="tool" id="btnMenu">選單</button>
   </div>
+  <div class="objbar" id="objBar" onclick="showSceneHints()">
+    <b id="objT">此間未了</b><span id="objS"></span>
+  </div>
   <main class="story" id="story"></main>
   <section class="choices" id="choices"></section>
 </div>
@@ -254,6 +264,7 @@ body{display:flex;justify-content:center}
 </div>
 
 <script>
+
 
 
 
@@ -924,7 +935,7 @@ function startGame(){
  var OST=(pick.cheat||pick.destiny==='cheat')?null:ORIGIN_START[S.origin];
  var scId=(OST&&OST.scene&&SCENES[OST.scene])?OST.scene:'miao';
  S.scene=scId;S.visited[scId]=1;S.flags.startPlace=(OST?OST.place:'金陵 · 城郊破廟');
- S.log.push({cls:'scene',text:SCENES[scId].name});
+ S.log.push({cls:'scene',text:SCENES[scId].name,vol:SCENES[scId].vol});
  var j;for(j=0;j<lines.length;j++){S.log.push({cls:'sys',text:lines[j]});}
  if(OST){S.log.push({cls:'sys',text:'【出身】'+S.flags.startPlace+'。你的江湖從這裡開始，不必從別人的破廟起。'});
   (OST.pre||[]).forEach(function(line){S.log.push({cls:'narr',text:line});});}
@@ -1166,18 +1177,20 @@ function mapAdj(id){var r=[];MAPEDGES.forEach(function(e){
  else if(e[1]===id)r.push({to:e[0],cost:e[2]});});return r;}
 
 function mapAct(){
- return {label:'展開地圖，尋路前往',cost:0,run:function(s){showMap();}};
+ return {label:'展開地圖，尋路前往',cost:0,cat:'走',run:function(s){showMap();}};
 }
 var SCENES={};
 
 /* ---- 一 · 破廟 ---- */
 SCENES.miao={
  name:'破廟 · 夜雨',vol:'卷一 · 夜雨破廟',
- intro:[
-  '你是被冷醒的。',
-  '舊青衫濕透，貼在背脊上，像一層別人的皮。火光照著供桌、積灰的蒲團，還有瓦簷上一滴一滴落下來的水。',
-  '【系統】五維歸零 · 請在體力耗盡之前，找到能補回來的東西。'
- ],
+ intro:function(s){
+  var t=['你是被冷醒的。',
+   '舊青衫濕透，貼在背脊上，像一層別人的皮。火光照著供桌、積灰的蒲團，還有瓦簷上一滴一滴落下來的水。'];
+  if(s.flags.tianji)t.push('【系統】五維歸零 · 請在體力耗盡之前，找到能補回來的東西。');
+  else t.push('你身上還帶著來時的那點本錢。先弄清楚這是什麼地方，再想往哪裡去。');
+  return t;
+ },
  enc:[
   {id:'m1',lv:'凡',name:'旅人遺物',cond:'反覆敲擊西牆，累計十下',reward:'潛能+50、【金陵城郊圖】、【半塊玉佩】（一次免死）',done:function(s){return !!s.flags.wall;}},
   {id:'m2',lv:'凡',name:'香案暗格',cond:'先點亮殘燭，再檢查供桌',reward:'碎銀五兩、金瘡藥×1',done:function(s){return !!s.flags.ange;}},
@@ -2956,7 +2969,7 @@ function ending(s,key){
 function gotoScene(s,id){
  s.scene=id;
  var sc=SCENES[id];
- s.log.push({cls:'scene',text:sc.name});
+ s.log.push({cls:'scene',text:sc.name,vol:sc.vol});
  var chars=SCENE_CHAR[id];
  if(chars){
   if(typeof chars==='string')chars=[chars];
@@ -3051,7 +3064,7 @@ function renderCreate(){
    html+='<div class="reveal"><div class="nm">逆 天 改 命</div>';
    html+='<div class="ds">你放棄了所有命格。抽屜底下的那張紙，慢慢浮出四個字。<br><br>'+
     '專屬命格：可隨時改寫自身五維；可看見所有場景、所有人物身上能觸發的奇遇，與它們的觸發條件。<br><br>'+
-    '<span style="color:#d5796c">代價：初始五維全部歸零，體力 40。你以一個將死之人的身體，換了一雙看穿江湖的眼睛。</span></div></div>';
+    '<span style="color:#d5796c">代價：初始五維全部歸零，體力 44。你以一個將死之人的身體，換了一雙看穿江湖的眼睛。</span></div></div>';
   }
   html+='<button class="btn-main" id="btnStart" '+(pick.destiny?'':'disabled')+'>入 江 湖</button>';
   html+='<div class="hint">'+(pick.destiny?'':'請先定下一條天賦（可再抽 6 次，或翻全部清單自選），或選擇「一個都不要」。')+
@@ -3095,6 +3108,9 @@ function draw(){
  $('staBar').className=(S.sta<=12)?'bar low':'bar';
  $('cPot').textContent=S.pot;$('cFame').textContent=S.fame;$('cSilver').textContent=S.silver;
  $('cDay').textContent=S.day;$('cMood').textContent=Math.round(S.mood);
+ var ob=objLine();
+ var ot=$('objT'),os=$('objS');
+ if(ot)ot.textContent=ob.t;if(os)os.textContent=ob.s;
  renderStory();renderChoices();
 }
 
@@ -3103,7 +3119,7 @@ function renderStory(){
  var arr=S.log.slice(-160);
  for(i=0;i<arr.length;i++){
   var e=arr[i];
-  if(e.cls==='scene')h+='<div class="scene-h">'+esc(e.text)+'</div>';
+  if(e.cls==='scene')h+='<div class="scene-h">'+esc(e.text)+(e.vol?'<em>'+esc(e.vol)+'</em>':'')+'</div>';
   else h+='<div class="'+e.cls+'">'+esc(e.text)+'</div>';
  }
  if(S.ended){
@@ -3117,28 +3133,57 @@ function renderStory(){
  box.innerHTML=h;box.scrollTop=box.scrollHeight;
 }
 
+var _ACTS=[];
+function sceneActs(){
+ var sc=SCENES[S.scene],all=(sc.actions||[]).slice();
+ var hasGo=false;
+ for(var gi=0;gi<all.length;gi++){if(actCat(all[gi])==='走'){hasGo=true;break;}}
+ if(!hasGo)all.push(mapAct());
+ var meds=[['回春丹',12],['金瘡藥',6],['蜂蜜',5],['蘇挽的藥囊',15]];
+ for(var i=0;i<meds.length;i++){
+  var m=meds[i];
+  if(S.items[m[0]])all.push({label:'用【'+m[0]+'】（體力 +'+m[1]+'）',cost:0,_use:m[0],heal:m[1]});
+ }
+ return all;
+}
+function actCat(a){
+ if(a._use)return '囊';
+ if(a.cat)return a.cat;
+ var L=a.label;
+ if(/(請她吃一頓飯|說起你走過的地方|說深一點|說兩句|問一問|問她|問他|問.{0,12}：|與.{1,6}(說|談|聊)|深談|送|表明|相約|約她|見她|找她|打聽|買.{0,4}消息|幫.{0,6}(忙|手)|幫當地人)/.test(L))return '人';
+ if(/(吃一碗|吃|喝|歇|睡|聽一段|聽一齣|聽一夜|聽曲|賭|泡|買|賣|練|讀|寫|繡|織|磨|洗|掃|挑|扛|耕|採|熬|修|釘|上香|打坐|工作|接一份工|做一|學一手|理一疊|譯一單|記在心裡|調息|看大船)/.test(L))return '常';
+ if(/(走一趟|過一座|離去|北上|南下|東行|西去|往|去|回|搭船|渡江|騎|趕|沿|繞|出城|進城)/.test(L)&&
+    /(金陵|京師|京城|劍宗|碼頭|市集|幫|城|州|府|縣|鎮|山|江|河|寺|廟|樓|閣|鋪|莊|村|驛|渡|巷|橋|路)/.test(L))return '走';
+ return '異';
+}
 function renderChoices(){
  var box=$('choices');
  if(S.ended){
   box.innerHTML='<button class="choice" onclick="restartGame()"><span class="txt">重走一遍江湖</span><span class="cost">新的命格</span></button>';
   return;
  }
- var sc=SCENES[S.scene];
- var base=(sc.actions||[]).slice();
- var all=base.slice();
- if(S.items['回春丹'])all.push({label:'服下回春丹（體力+12）',cost:0,_use:'回春丹',heal:12});
- if(S.items['金瘡藥'])all.push({label:'敷上金瘡藥（體力+6）',cost:0,_use:'金瘡藥',heal:6});
- if(S.items['蜂蜜'])all.push({label:'喝一口蜂蜜（體力+5）',cost:0,_use:'蜂蜜',heal:5});
- if(S.items['蘇挽的藥囊'])all.push({label:'用蘇挽的藥囊（體力+15）',cost:0,_use:'蘇挽的藥囊',heal:15});
- var h='',i;
+ var all=sceneActs(),items=[],i;
  for(i=0;i<all.length;i++){
   var a=all[i];
   if(a.hide&&a.hide(S))continue;
   var ok=true,why='';
   if(a.req){var r=a.req(S);if(r!==true){ok=false;why=r;}}
-  h+='<button class="choice" data-act="'+i+'" '+(ok?'':'disabled')+'>';
-  h+='<span class="txt">'+esc(a.label)+(ok?'':'<span class="why">'+esc(why)+'</span>')+'</span>';
-  h+='<span class="cost">'+(a.cost?('體力 −'+a.cost):'不耗')+'</span></button>';
+  items.push({a:a,idx:i,ok:ok,why:why,cat:actCat(a)});
+ }
+ _ACTS=all;
+ var order=[['囊','行　囊'],['異','異　聞'],['人','人　情'],['常','生　計'],['走','走　動']];
+ var h='';
+ for(var g=0;g<order.length;g++){
+  var grp=[];
+  for(i=0;i<items.length;i++){if(items[i].cat===order[g][0])grp.push(items[i]);}
+  if(!grp.length)continue;
+  h+='<div class="grp-h">'+order[g][1]+'<i></i></div>';
+  for(i=0;i<grp.length;i++){
+   var it=grp[i];var aa=it.a;
+   h+='<button class="choice" data-act="'+it.idx+'" '+(it.ok?'':'disabled')+'>';
+   h+='<span class="txt">'+esc(aa.label)+(it.ok?'':'<span class="why">'+esc(it.why)+'</span>')+'</span>';
+   h+='<span class="cost">'+(aa.cost?('體力 −'+aa.cost):'不耗')+'</span></button>';
+  }
  }
  if(!h)h='<div class="sys">此地已無可為。往別處去吧。</div>';
  box.innerHTML=h;
@@ -3146,23 +3191,50 @@ function renderChoices(){
  for(i=0;i<bs.length;i++){
   bs[i].onclick=function(){
    var idx=parseInt(this.getAttribute('data-act'),10);
-   var b2=(SCENES[S.scene].actions||[]).slice();
-   var list=b2.slice();
-   if(S.items['回春丹'])list.push({label:'服下回春丹',cost:0,_use:'回春丹',heal:12});
-   if(S.items['金瘡藥'])list.push({label:'敷上金瘡藥',cost:0,_use:'金瘡藥',heal:6});
-   if(S.items['蜂蜜'])list.push({label:'喝一口蜂蜜',cost:0,_use:'蜂蜜',heal:5});
-   if(S.items['蘇挽的藥囊'])list.push({label:'用蘇挽的藥囊',cost:0,_use:'蘇挽的藥囊',heal:15});
-   var target=list[idx];
-   if(!target)return;
-   if(target._use){
-    delete S.items[target._use];
-    S.sta=Math.min(S.staMax,S.sta+target.heal);
-    gain(S,'用掉【'+target._use+'】，體力+'+target.heal);
+   var t=_ACTS[idx];
+   if(!t)return;
+   if(t._use){
+    delete S.items[t._use];
+    S.sta=Math.min(S.staMax,S.sta+t.heal);
+    gain(S,'用掉【'+t._use+'】，體力+'+t.heal);
     save();draw();return;
    }
-   act(target);
+   act(t);
   };
  }
+}
+
+/* 此間未了 · 目標條 */
+function objLine(){
+ var sc=SCENES[S.scene],i,j;
+ for(i=0;i<(sc.enc||[]).length;i++){
+  if(!sc.enc[i].done(S))return {t:'此間未了 · '+sc.enc[i].name,s:sc.enc[i].cond};
+ }
+ var nb=mapAdj(S.scene),cand=[];
+ for(i=0;i<nb.length;i++){
+  var n=SCENES[nb[i].to];if(!n)continue;
+  for(j=0;j<(n.enc||[]).length;j++){
+   if(!n.enc[j].done(S)){cand.push(n.name);break;}
+  }
+ }
+ if(cand.length)return {t:'此間已了',s:'尚有未了：'+cand.slice(0,3).join('、')};
+ return {t:'此間已了',s:'江湖還大，往沒走過的地方去。'};
+}
+function showSceneHints(){
+ if(!S)return;
+ var sc=SCENES[S.scene],h='';
+ h+='<div class="tiers">'+esc(sc.name)+'　'+esc(sc.vol)+'</div>';
+ if(!(sc.enc||[]).length)h+='<div class="tip">此地沒有記名的機緣，只有人情與生計。</div>';
+ for(var i=0;i<(sc.enc||[]).length;i++){
+  var e=sc.enc[i],d=e.done(S);
+  h+='<div class="enc'+(d?' done':'')+'" style="border-left-color:'+LVCOLOR[e.lv]+'">';
+  h+='<div class="h"><span class="n">'+esc(e.name)+'</span><span class="l" style="color:'+LVCOLOR[e.lv]+'">'+e.lv+'級</span></div>';
+  h+='<div class="c">'+esc(e.cond)+'</div>';
+  if(!d&&e.reward)h+='<div class="c" style="opacity:.62">成則：'+esc(e.reward)+'</div>';
+  h+='</div>';
+ }
+ h+='<div class="tip">目標條只說「此地還有什麼沒做」，不替你走路。</div>';
+ openModal('此 間 未 了',h);
 }
 
 /* ========== 天機 / 人物 / 列傳 / 世界 ========== */
@@ -4362,6 +4434,7 @@ function restartGame(){
   draw();
  }else{renderCreate();}
 })();
+
 
 
 
