@@ -322,6 +322,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -3414,13 +3415,6 @@ function renderChoices(){
   var pdone=!!S.flags['pc_'+zn.id+'_'+S.dark.day];
   items.unshift({a:{label:'問'+zn.name+'一句私話'+(pdone?'｜今日已問':''),_npc:zn.id},idx:-100-i,ok:!pdone,why:'今日已問',cat:'人'});
  }
- /* v33 · 熟到某個地步，才可以問他一句私話（每日每人一次） */
- for(i=0;i<_NPCHERE.length&&i<3;i++){
-  var zn=_NPCHERE[i];
-  if(npcAskCount(S,zn.id)<2)continue;
-  var pdone=!!S.flags['pc_'+zn.id+'_'+S.dark.day];
-  items.unshift({a:{label:'問'+zn.name+'一句私話'+(pdone?'｜今日已問':''),_npc:zn.id},idx:-100-i,ok:!pdone,why:'今日已問',cat:'人'});
- }
  var order=[['查','查　探'],['囊','行　囊'],['異','異　聞'],['人','人　情'],['常','生　計'],['走','走　動']];
  var h='';
  for(var g=0;g<order.length;g++){
@@ -4639,6 +4633,10 @@ function renderTalk(){
   if(ASKOLD[k0]&&(S.fav[k0]||0)>=25&&cdReady(S,'askold_'+k0,1)){
    h+='<button class="choice dlg" data-askm="1"><span class="txt">（問她一件舊事）</span></button>';
   }
+  /* v34 規則：好感過五十五，她肯替你做一件實在的事；每人每日一次，耗一更 */
+  if(HELP[k0]&&(S.fav[k0]||0)>=55&&!S.flags['help_'+k0+'_'+((S.dark&&S.dark.day)||S.day)]){
+   h+='<button class="choice dlg" data-help="1"><span class="txt">（請她幫一件小事）</span><span class="cost">一更</span></button>';
+  }
   h+='<button class="choice" onclick="dlgEnd()"><span class="txt">（點了點頭，不再問）</span><span class="cost">結束</span></button>';
   box.innerHTML=h;
   var wb=box.querySelector('[data-wish]');
@@ -4649,6 +4647,8 @@ function renderTalk(){
   };
   var ab=box.querySelector('[data-askm]');
   if(ab)ab.onclick=function(){dAskOldMenu();};
+  var hb=box.querySelector('[data-help]');
+  if(hb)hb.onclick=function(){var kk=S.talk.k;dlgEnd();dHelp(S,kk);};
   var eb=box.querySelector('[data-errand]');
   if(eb)eb.onclick=function(){
    var kk=S.talk.k,e=ERRAND[kk];if(!e)return;
@@ -5351,134 +5351,6 @@ function dListenNight(s){
 })();
 
 
-/* ===== v33 · 私話：第三層——不是打聽，是聽他自己說 ===== */
-var NPC_PRIV={
- '樵夫':'我兒子那年也是這樣的天，上山，沒回來。我每年還去那條路上坐一坐。',
- '採藥人':'陰坡上有座沒名的墳。我每年替他拔一次草，拔了十一年。',
- '走方郎中':'我治死過一個。那家人沒告我。這比告我更難受。',
- '更夫':'三更打過，我就坐在階上歇一口。那時辰街上最靜，我心裡也最靜。',
- '趕車的':'車後頭那塊板是我自己釘的。載過一回人，就再沒卸下來。',
- '茶博士':'我這雙手泡了二十年茶，回家連碗都不肯端。她說我髒。',
- '酒保':'欠帳的簿子我留了七本。人死了三本，我還留著。',
- '賭坊伙計':'我弟弟輸掉了半間屋。那半間是我的。',
- '捕快':'我娘死那年，我在牢裡守著一個賊。等我回去，人已經涼了。',
- '書肆伙計':'缺的那幾頁我知道去了哪。買走的人說是拿去引火，我信了八年。',
- '繡娘':'嫁衣上最後一針，我從來不縫。縫了，就捨不得放手。',
- '當鋪朝奉':'當那枚銅牌的人我認得。他第二日就沒再來。牌我留著。',
- '船娘':'水底下那城，我小時候浮下去摸過一回磚。磚是熱的。',
- '琴師':'那支曲子是我寫的。寫給一個從不聽的人。',
- '皮貨販':'我這張臉是關外凍壞的。笑起來像哭，你別介意。',
- '驛卒':'牆上那些名字，第一個是我刻的。當年我以為他會回來。',
- '馬市牙人':'我賣過一匹好馬，賣給不配騎的人。那晚我喝了酒，喝到吐。',
- '老卒':'這牆塌第七回，我埋了三個弟兄在牆根。上頭不知道。',
- '鹽工':'手上的口子我用鹽按。疼過一次，就不算疼了。',
- '票號伙計':'那筆死人名字的票，是我寫的。我沒敢抬頭，寫完手抖了半日。',
- '麥客':'我走過三個省，沒有一個省記得我姓什麼。',
- '陶工':'好東西我砸過。不砸就被人買走；買走，就毀在別人手裡。',
- '駝夫':'井水苦，是有人在上游洗石灰。我知道是誰，我說不出口。',
- '縴夫':'我爹也是縴夫。他死在水裡，繩還套在肩上。',
- '織娘':'我織的布自己沒穿過一寸。穿在身上，手會抖。',
- '刻書匠':'那疊紙我留了一張。上頭的字夜裡看，看不懂，又怕看懂。',
- '染匠':'白布染一次又送來，是要蓋住什麼。蓋不住的血，我見過。',
- '米商':'那袋少的米是我自己搬走的。我家五口人。',
- '挑夫':'擔子壓久了，肩上的骨頭會凸出來。夜裡摸得到。',
- '瓷工':'官窯第四次要全窯。那不是要瓷器，是要封口。',
- '紙匠':'厚紙印帳冊，帳冊記的是誰的命。我不敢問。',
- '涼茶鋪':'對面那家三天沒出門。我煮的那一碗還溫著，沒人來拿。',
- '花販':'那位娘子買花，是給一個不回來的人。',
- '糖匠':'五十斤糖說辦喜事。這條巷三年沒辦過喜事。糖是拿來壓味的。',
- '艇家':'半夜進港不點燈的船，我給引過水。那晚我沒睡。',
- '通事':'我替人譯話，譯錯一句人就會死。錯過一次，我記著。',
- '船匠':'艙底那血不是魚血。我拿刀刮了三日，還有印子。',
- '背夫':'半山那戶搬走，是我幫著搬的。他們走得很急，井沒填。',
- '竹匠':'封口的竹筒裡裝什麼，我猜得到。我不猜。',
- '馬幫鍋頭':'埡口那塊木牌我照著描過。那幾個字，是官府的字。',
- '茶販':'茶園換了主人。新主不採茶，只量地。'
-};
-var NPC_PRIV_G=[
- '他忽然不說話，看著自己手上的繭，看了很久。',
- '有些話，我這輩子只說一次。你聽著就好。',
- '他把袖子放下來，蓋住手腕上一道舊疤，才繼續說。',
- '我不是本地人。這裡的人不必知道。',
- '你要是往西走，別走官道。那不是路，是網。',
- '他說了半句，忽然想起什麼，把後半句咽了回去。',
- '夜裡聽見有人敲門，先看清楚是誰的鞋。',
- '錢是死的，人是活的。可這年頭，死錢比活人牢靠。'
-];
-function dNpcPriv(s,n){
- dEnsure(s);
- if(!n)return;
- if(npcAskCount(s,n.id)<2){say(s,'他與你還沒熟到能說私話。');return;}
- var dy=s.dark.day;
- if(s.flags['pc_'+n.id+'_'+dy]){say(s,'今日已問過了。有些話，一天只說一次。');return;}
- if(s.dark.t<=0){say(s,'【時候】今日沒時間再說了。');return;}
- s.flags['pc_'+n.id+'_'+dy]=1;
- s.flags['met_'+n.id]=1;
- s.dark.t=Math.max(0,s.dark.t-1);
- s.sta=Math.max(1,s.sta-1);
- var pid=parseInt((n.id||'').replace(/[^0-9]/g,''),10)||0;
- var line=NPC_PRIV[n.title]||NPC_PRIV_G[pid%NPC_PRIV_G.length];
- var cnt=(s.flags['privn_'+n.id]||0)+1;
- s.flags['privn_'+n.id]=cnt;
- s.pot+=6;s.dark.tr=Math.min(10,s.dark.tr+1);
- say(s,'你把碗推遠了些，聲音放低。'+n.name+'看了你一會兒，手裡的活慢下來。');
- say(s,'　「'+line+'」');
- gain(s,'潛能 +6、信任 +1');
- if(cnt===1){
-  s.dark.cl++;
-  s.log.push({cls:'clue',text:'【私話·'+n.name+'】'+line});
-  gain(s,'線索 +1（共 '+s.dark.cl+' 條）');
- }
- if(cnt>=3&&!s.flags['priv3_'+n.id]){
-  s.flags['priv3_'+n.id]=1;s.pot+=10;
-  say(s,'他說完，把碗裡的殘酒一口乾了。「這話我沒對第二個人說過。」');
-  gain(s,'潛能 +10');
-  if(!s.flags['npcally_'+n.id]){s.flags['npcally_'+n.id]=1;gain(s,'他欠你一次人情（可託他問一句，不必付錢）');}
- }
- dTide(s,1,'夜深了，牆根下多坐一個人，也是痕跡。');
-}
-
-/* ===== v33 · 聽更：金陵夜裡的一件閒事，連聽三回，有第二聲 ===== */
-var NIGHT_LINE=[
- '更聲從巷子那頭過來，一聲，停很久，再一聲。',
- '打更的人走過時看了你一眼，沒問你是誰。',
- '三更的鑼敲得比二更輕。輕，是因為他睏了，還是因為他不想讓人聽見。',
- '巷子對面有人把窗推開一條縫，又關上。',
- '一隻狗叫了兩聲，忽然不叫。',
- '你聽見腳步聲從後頭來，沒回頭。聲音過去了。',
- '牆根的石頭是涼的，坐下就不想起。',
- '遠處有一戶燈還亮著。整條街，只那一戶。'
-];
-function dListenNight(s){
- dEnsure(s);
- if(s.dark.t<=0){say(s,'【時候】今日沒時間再聽了。');return;}
- s.dark.t=Math.max(0,s.dark.t-1);
- s.sta=Math.max(1,s.sta-1);
- s.flags.listen=(s.flags.listen||0)+1;
- s.pot+=4;
- say(s,'你靠著牆根坐下，把衣襟攏緊。');
- say(s,NIGHT_LINE[s.flags.listen%NIGHT_LINE.length]);
- gain(s,'潛能 +4、體力 −1');
- if(s.flags.listen>=3&&!s.flags.listen3){
-  s.flags.listen3=1;s.pot+=14;s.dark.tr=Math.min(10,s.dark.tr+1);s.dark.cl++;
-  say(s,'第四聲更沒有來。巷子那頭靜了很久，然後有一個人從暗處走出來，在你面前站住，低聲說：「你也聽見了。」');
-  say(s,'他遞給你半塊燒過的更牌，上頭的字缺了一半。「這不是我打的。這三年，同一段牆，每一夜都有第二聲。」');
-  s.log.push({cls:'clue',text:'【夜·第二聲】更牌上的殘字：『……西街值夜，勿開……』'});
-  gain(s,'玄級奇遇 · 三更的第二聲 —— 潛能 +14、信任 +1、線索 +1');
- }
- dTide(s,1,'夜裡坐久了，有人會記得牆根下多了一個人。');
-}
-(function(){
- var sc=SCENES.night;
- if(!sc)return;
- sc.enc=sc.enc||[];
- sc.enc.push({id:'nw1',lv:'玄',name:'三更的第二聲',cond:'夜裡連聽三回更聲',reward:'潛能+14、信任+1、一條舊線索',done:function(s){return !!s.flags.listen3;}});
- sc.actions.push({label:'在牆根聽一夜更',cost:1,cat:'常',
-  hide:function(s){return s.dark.t<=0||!!s.flags['ln_'+s.dark.day];},
-  run:function(s){s.flags['ln_'+s.dark.day]=1;dListenNight(s);}});
-})();
-
-
 /* ===== v32 · 代筆：一管筆換幾兩碎銀，順帶一則玄階奇遇 ===== */
 var DAI_CFG={
  market:{label:'在市口擺一張桌，替人寫一封家書',base:3,
@@ -5936,34 +5808,92 @@ function restartGame(){
  }else{renderCreate();}
 })();
 
+/* ===== v34 · 相助：好感過了五十五，她才肯替你辦一件實在事 ===== */
+var HELP={
+ shen:{s1:'沈三娘把你那本帳抽過去，翻了三頁，指腹在算珠上一推，珠子歸了位。「你這本帳錯了兩處，一處在進，一處在出。」',
+  s2:'她從櫃裡取出一小錠銀，壓在帳上。「不是給你的。是這本帳該有的數。」',sil:12,g:'銀 +12'},
+ su:{s1:'蘇挽把三味藥攤在紙上，用竹片撥了撥。「你這個不是病，是熬的。三碗水煎成一碗，睡前喝。」',
+  s2:'她背過身去理藥屜，肩背薄得像一張紙。「別謝。謝了我下回就不配了。」',sta:12,pot:2,g:'體力 +12、潛能 +2'},
+ liu:{s1:'柳青鸞把劍橫在膝上，讓你看劍脊那一線。「你出手太直。直的人，先被人看破。」她手腕一轉，劍尖在你眼前停了半分。',
+  s2:'「照這個法子，每日三百下。三百下之後，你自己會知道。」',pot:10,fame:1,g:'潛能 +10、聲望 +1'},
+ bai:{s1:'白茯苓把散在桌上的紙一張張收齊，用指甲刮平摺角，替你抄成一疊。「你這幾頁次序亂了。亂著讀，會讀出別的意思。」',
+  s2:'她吹了吹墨，把紙推過來，紙邊齊得像刀切。',pot:8,clue:'紙上 · 補齊的一頁',g:'潛能 +8、人物線索一條'},
+ luo:{s1:'阿蘿挽起袖子，把灶上的鍋蓋掀開，白氣撲了她一臉。她盛了一碗，撒了一點鹽。「先吃。天大的事，吃完再說。」',
+  s2:'她自己不坐，靠在門框上看你吃，鞋尖一下一下點著地。',sta:10,mood:8,g:'體力 +10、心情 +8'},
+ han:{s1:'韓素娥把腰間那塊鏢局的木牌解下來，在桌上敲了兩下。「明日那趟腳，我替你打過招呼了。走鏢的規矩：人不認臉，只認牌。」',
+  s2:'「別惹事。我這塊牌，只保一趟。」',sil:8,fame:1,g:'銀 +8、聲望 +1'},
+ wen:{s1:'溫九娘讓伙計把後廚的菜端上來，一葷一素一湯，碗沿擦得乾淨。「樓上客人吃剩的，我不給你。這是新做的。」',
+  s2:'她坐在你對面，自己也添了一碗，吃得很慢。',sta:8,mood:10,g:'體力 +8、心情 +10'},
+ qin:{s1:'秦望舒把一枚籌子壓在桌角，沒讓你上手。「你想贏，我替你押。押小，只押一回。」她指節敲了敲桌面，荷官看了她一眼。',
+  s2:'籌子回來的時候多了幾枚。她把多的那幾枚推給你，自己那枚收回袖裡。',sil:10,g:'銀 +10'},
+ wan:{s1:'白婉容在簾子後頭坐了半晌，出來時只說一句：「方才那位客人，提到一個名字，說了兩遍。」她把那名字寫在紙上，吹乾，摺成小方。',
+  s2:'「我只聽，不問。你也別問我怎麼聽到的。」',clue:'聽雨樓 · 席間的名字',pot:4,g:'人物線索一條、潛能 +4'},
+ lu:{s1:'陸玉屏把那本簿子翻到某一頁，指尖停在你的名字上，停了很久。「這一頁，我可以撕。」她沒抬眼。「撕了，你就乾淨了。也再不能進這道門。」',
+  s2:'紙撕下來的聲音很輕。她把那半頁收進袖子，像收起一件舊衣裳。',fame:1,pot:4,flag:'lu_pardon',g:'聲望 +1、潛能 +4（簿上無名）'},
+ jiang:{s1:'姜雪衣沒說話，只把你的門從裡頭閂上，自己坐在門外的階上，刀橫在膝頭。「你睡。天亮之前，這道門不會響。」',
+  s2:'你醒的時候，階上只剩一層薄霜，人已經走了。',t:1,g:'多得一更（她不睡）'},
+ gu:{s1:'顧青梧從紙淵的架子底下抽出一頁，紙已經脆了，邊緣一碰就掉渣。「這一頁沒編號。沒編號的，是被人抽掉的。」她把它按在桌上，讓你抄。',
+  s2:'你抄完，她把原頁收回去，鎖進最裡面的櫃子。',pot:12,clue:'紙淵 · 沒有編號的一頁',g:'潛能 +12、人物線索一條'},
+ tang:{s1:'唐柔讓你脫下外衫，就著燈看那道裂口。「這道口子再走兩天，就通到裡頭了。」她穿針，針腳密得看不見。',
+  s2:'補好了，她把衣裳抖開，拍了拍。「穿上。別再往刀口上撞。」',sta:8,mood:6,g:'體力 +8、心情 +6'},
+ shi:{s1:'石阿蛮把纜繩在樁上繞了兩圈，回頭看你。「上來。這一程我送你，不算錢。」船離岸時她把櫓壓得很低，水聲壓過了話聲。',
+  s2:'到岸，她沒靠穩就讓你跳。「走吧。我這船，不等人。」',sta:4,sil:4,g:'體力 +4、銀 +4'},
+ xue:{s1:'薛紅藥從藥屜裡取出一丸，黑得發亮，放在你掌心。「含著，別嚼。傷胃，但止得住疼。」她自己先倒了一杯水。',
+  s2:'「這一丸我記在帳上了。你要還，就活著來還。」',sta:14,g:'體力 +14'}
+};
+function dHelp(s,k){
+ var e=HELP[k],ch=CHARS[k];if(!e||!ch)return;
+ dEnsure(s);
+ if((s.fav[k]||0)<55){say(s,ch.name+'看了你一眼，沒接話。');return;}
+ var dy=(s.dark&&s.dark.day)||s.day||1;
+ if(s.flags['help_'+k+'_'+dy]){say(s,'她今日已經替你辦過一件事了。再開口，就成了討。');return;}
+ if(s.dark.t<=0){say(s,'【時候】今日沒時間了。');return;}
+ s.flags['help_'+k+'_'+dy]=1;
+ s.dark.t=Math.max(0,s.dark.t-1);
+ if(e.sil)s.silver+=e.sil;
+ if(e.sta)s.sta=Math.min(s.staMax||66,s.sta+e.sta);
+ if(e.pot)s.pot+=e.pot;
+ if(e.fame)s.fame=(s.fame||0)+e.fame;
+ if(e.mood)moodTo(s,e.mood);
+ if(e.t)s.dark.t=Math.min(TIDE_MAX,s.dark.t+e.t);
+ if(e.flag)s.flags[e.flag]=1;
+ if(e.clue)clueAdd(s,'人物',e.clue);
+ say(s,e.s1);say(s,e.s2);
+ gain(s,'她替你辦了一件事 · '+e.g);
+}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/* ===== v34 · 場景裡的兩個人：同在一處，偶爾有一句自己的話 ===== */
+var BANTER_P={
+ '更夫|趕車的':'「三更了。」「我知道。車上的貨不能等天亮。」',
+ '茶博士|捕快':'「這桌子有人訂了。」「訂的人姓什麼？」「沒說。給了錢。」',
+ '酒保|賭坊伙計':'「今日手氣？」「別問。問了你要請我喝一碗。」',
+ '當鋪朝奉|書肆伙計':'「這本書缺頁。」「缺的那幾頁，比在的貴。」',
+ '船娘|琴師':'「江上冷不冷？」「冷。可琴絃在冷天聲音清。」',
+ '米商|挑夫':'「這擔米多少？」「你問價，我問路。」',
+ '皮貨販|馬市牙人':'「這張皮換你那匹馬，換不換？」「皮會爛，馬會跑。」',
+ '繡娘|染匠':'「這缸紅太深。」「深才壓得住。」',
+ '紙匠|刻書匠':'「紙夠不夠厚？」「厚。厚得能蓋住字。」',
+ '鹽工|鹽工':'「手上的口子又裂了。」「鹽不吃人，鹽只是慢。」'
+};
+function dBanter(s,id){
+ var dy=(s.dark&&s.dark.day)||s.day||1;
+ if(s.flags['ban_'+id+'_'+dy])return;
+ var ps=[];for(var i=0;i<NPC_DATA.length;i++){if(NPC_DATA[i].scene===id)ps.push(NPC_DATA[i]);}
+ if(ps.length<2)return;
+ var h=0;for(var c=0;c<id.length;c++)h+=id.charCodeAt(c);
+ if((h+dy*3)%6!==0)return;
+ var a=ps[(h+dy)%ps.length],b=ps[(h+dy+1)%ps.length];
+ if(!a||!b||a===b)return;
+ s.flags['ban_'+id+'_'+dy]=1;
+ var ln=BANTER_P[a.title+'|'+b.title]||BANTER_P[b.title+'|'+a.title];
+ if(ln){say(s,'（'+a.name+'與'+b.name+'在一旁說話。）'+ln);return;}
+ var t=(h+dy)%3;
+ if(t===0)say(s,a.name+'把手裡的東西往旁邊挪了挪，對'+b.name+'說：「'+a.talk+'」'+b.name+'沒答，只抬頭看了一眼天。');
+ else if(t===1)say(s,b.name+'先開的口：「'+b.talk+'」'+a.name+'（'+a.habit+'），嗯了一聲。');
+ else say(s,a.name+'和'+b.name+'並著坐在門檻上，誰也不說話。風把檐下的燈吹得一晃。');
+}
+var _g34=gotoScene;
+gotoScene=function(s,id){_g34(s,id);try{dBanter(s,id);}catch(e){}};
 
 
 </script>
