@@ -228,6 +228,20 @@ body{display:flex;justify-content:center}
 .clue{font-size:14px;line-height:1.9;color:#cfd8c2;margin:0 0 12px;padding:8px 10px;
   border:1px solid rgba(140,180,150,.32);background:linear-gradient(90deg,rgba(120,170,140,.10),rgba(120,170,140,.01))}
 .clue::before{content:'◆ 線索　';color:#8fb59a;font-size:12px;letter-spacing:.15em}
+
+.chip.tide{border-color:rgba(201,86,63,.55);background:rgba(201,86,63,.10)}
+.chip.tide b{color:#e08573}
+.dk-row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px;color:#b7ae9a}
+.dk-row span{width:56px;flex:0 0 56px;letter-spacing:.08em}
+.dk-row b{width:64px;flex:0 0 64px;color:#e0cf9f;font-weight:600}
+.dk-row i{flex:1;height:4px;background:#232734;border-radius:1px;position:relative;overflow:hidden}
+.dk-row i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#4c8d7f,#c8a45c)}
+.dk-row i.g::after{background:linear-gradient(90deg,#4c8d7f,#7fa3a0)}
+.dk-row i.r::after{background:linear-gradient(90deg,#8e3b38,#c9563f)}
+.dk-row i.bern::after{background:#c8a45c}
+.dk-row.warn b{color:#e08573}
+.dk-row.warn i::after{background:linear-gradient(90deg,#8e3b38,#e08573)}
+.danger{color:#e08573;font-size:14px;letter-spacing:.1em;margin:12px 0 6px;border-top:1px solid rgba(201,86,63,.3);padding-top:8px}
 </style>
 </head>
 <body>
@@ -249,12 +263,15 @@ body{display:flex;justify-content:center}
     <span class="chip">銀兩<b id="cSilver">0</b></span>
     <span class="chip">日<b id="cDay">1</b></span>
     <span class="chip">心情<b id="cMood">60</b></span>
+    <span class="chip" id="tideChip">暗流<b id="cTide">0/6</b></span>
+    <span class="chip">時<b id="cTime">8</b> 信<b id="cTrust">5</b> 氣<b id="cNerve">5</b></span>
     <span class="grow"></span>
     <button class="tool" id="btnTianji">◈ 天機眼</button>
     <button class="tool" id="btnStatus">人物</button>
     <button class="tool" id="btnMap">地圖</button>
     <button class="tool" id="btnCast">列傳</button>
     <button class="tool" id="btnCodex">紙譜</button>
+    <button class="tool" id="btnDark">暗流</button>
     <button class="tool" id="btnMenu">選單</button>
   </div>
   <div class="objbar" id="objBar" onclick="showSceneHints()">
@@ -275,6 +292,7 @@ body{display:flex;justify-content:center}
 </div>
 
 <script>
+
 
 
 
@@ -968,6 +986,7 @@ var PREF={shen:'絹帕',su:'香囊',liu:'詩箋',bai:'胭脂',luo:'糖包',
  jiang:'玉釵',gu:'詩箋',tang:'絹帕',shi:'玉釵',xue:'香囊'};
 function chGain(s,k,n){
  if(s.flags.charm)n=Math.round(n*1.3);
+ if(s.dark&&s.dark.tr>=7)n+=1;
  if(s.flags.silk)n+=1;
  s.fav[k]=Math.max(0,Math.min(100,(s.fav[k]||0)+n));
 }
@@ -3026,9 +3045,17 @@ function checkDeath(s){
 
 function act(a){
  if(!S||S.ended)return;
+ dEnsure(S);
  if(a.req){var r=a.req(S);if(r!==true){say(S,'【不行】'+r);draw();return;}}
+ if(!a._free){
+  if(S.dark.t<=0){say(S,'【時候】今日的時候用盡了，再動也只是空轉。');draw();return;}
+  S.dark.t-=1;
+ }
+ var prevScene=S.scene,prevDay=S.day;
  S.sta-=(a.cost||0);
  a.run(S);
+ if(S.scene!==prevScene&&S.dark.t>0)dTide(S,1,'你換了地方，有人跟著換了地方。');
+ if(S.day!==prevDay){S.dark.day=S.day;S.dark.t=DAY_TIME;dSummary(S);}
  if(S.sta<=0)checkDeath(S);
  if(S.sta<0)S.sta=0;
  save();draw();
@@ -3042,6 +3069,7 @@ function load(){
   var o=JSON.parse(raw);if(!o||!o.scene)return null;
   o.fav=o.fav||{};CHARS_ORDER.forEach(function(k){if(typeof o.fav[k]!=='number')o.fav[k]=0;});
   o.items=o.items||{};o.skills=o.skills||{};o.counter=o.counter||{knock:0};
+  if(!o.dark)o.dark={c:0,t:DAY_TIME,tr:5,nv:5,inv:{},cl:0,day:o.day||1,fac:{court:0,paper:0,salt:0},ev:0};
   return o;
  }catch(e){return null;}
 }
@@ -3052,7 +3080,7 @@ function renderCreate(){
  var html='';
  html+='<div class="title-big">紙上江湖</div>';
  html+='<div class="title-sub">大 玄 江 湖 · 天 機 盡 覽</div>';
- html+='<div class="quote">平板裡多了一個叫《武道》的文字遊戲。<br>你以為是流氓軟件，直到遊戲裡斷掉的骨頭，在現實裡也隱隱作痛。<br><br>九大勢力、九卷風波、'+ORIGINS.length+' 個出身、十五個不肯認命的人。</div>';
+ html+='<div class="quote">平板裡多了一個叫《武道》的文字遊戲。<br>你以為是流氓軟件，直到遊戲裡斷掉的骨頭，在現實裡也隱隱作痛。<br><br>九大勢力、九卷風波、'+ORIGINS.length+' 個出身、十五個不肯認命的人。<br><br>三條資源：時間、信任、底氣。暗流走到 6 格，江湖會替你做一件事。</div>';
  html+='<div class="giveup" data-lore="1">翻一翻這片江湖的底細</div>';
 
  html+='<div class="step-t">其 一 · 選 身 世</div>';
@@ -3124,6 +3152,12 @@ function draw(){
  $('staBar').className=(S.sta<=12)?'bar low':'bar';
  $('cPot').textContent=S.pot;$('cFame').textContent=S.fame;$('cSilver').textContent=S.silver;
  $('cDay').textContent=S.day;$('cMood').textContent=Math.round(S.mood);
+ dEnsure(S);
+ var ct=$('cTide');if(ct){ct.textContent=S.dark.c+'/'+TIDE_MAX;}
+ var cp=$('tideChip');if(cp){cp.className='chip'+(S.dark.c>=4?' tide':'');}
+ var ctt=$('cTime');if(ctt)ctt.textContent=S.dark.t;
+ var ctr=$('cTrust');if(ctr)ctr.textContent=S.dark.tr;
+ var cnv=$('cNerve');if(cnv)cnv.textContent=S.dark.nv;
  var ob=S.talk?{t:'交談中 · '+castName(S.talk.k),s:'她說一句，你答一句。話說完了，路才走得下去。'}:objLine();
  var ot=$('objT'),os=$('objS');
  if(ot)ot.textContent=ob.t;if(os)os.textContent=ob.s;
@@ -3144,6 +3178,7 @@ function renderStory(){
   h+='<div class="ending"><div class="k">'+esc(st.k)+'</div><div class="t">'+esc(st.t)+'</div>';
   for(i=0;i<st.p.length;i++)h+='<p>'+esc(st.p[i])+'</p>';
   h+='<div class="rank">'+esc(st.rank)+'</div>';
+  h+='<div class="sum">暗流：時鐘 '+((S.dark&&S.dark.c)||0)+'／6 · 線索 '+((S.dark&&S.dark.cl)||0)+' 條 · 信任 '+((S.dark&&S.dark.tr)||5)+' · 底氣 '+((S.dark&&S.dark.nv)||5)+'</div>';
   h+='<div class="sum">終局：體力 '+Math.round(S.sta)+' · 力量 '+S.attrs.li+' · 根骨 '+S.attrs.gu+' · 身法 '+S.attrs.shen+' · 內力 '+S.attrs.nei+' · 悟性 '+S.attrs.wu+' · 聲望 '+S.fame+'</div>';
   h+='<button class="btn-main" onclick="restartGame()">重 走 一 遍</button></div>';
  }
@@ -3181,6 +3216,15 @@ function renderChoices(){
   return;
  }
  var all=sceneActs(),items=[],i;
+ dEnsure(S);
+ if(S.dark.t<=0){
+  var box0=$('choices');
+  box0.innerHTML='<div class="dlg-h">今日的時候用盡了</div>'
+   +'<button class="choice" data-rest="1"><span class="txt">找個避風處靠一夜（體力 +8、日 +1）</span><span class="cost">暗流 +1</span></button>';
+  var rb=box0.querySelector('[data-rest]');
+  if(rb)rb.onclick=function(){dRest(S);save();draw();};
+  return;
+ }
  for(i=0;i<all.length;i++){
   var a=all[i];
   if(a.hide&&a.hide(S))continue;
@@ -3189,7 +3233,13 @@ function renderChoices(){
   items.push({a:a,idx:i,ok:ok,why:why,cat:actCat(a)});
  }
  _ACTS=all;
- var order=[['囊','行　囊'],['異','異　聞'],['人','人　情'],['常','生　計'],['走','走　動']];
+ var used=(S.dark.inv[S.scene]||0);
+ if(used<3){
+  items.unshift({a:{label:'觀察：站著看，不急著問',_inv:'obs',cost:2},idx:-1,ok:true,why:'',cat:'查'});
+  items.unshift({a:{label:'打聽：請人喝一碗，順口問',_inv:'ask',cost:2},idx:-2,ok:true,why:'',cat:'查'});
+  items.unshift({a:{label:'試探：說一句不該說的，看誰接',_inv:'probe',cost:2},idx:-3,ok:true,why:'',cat:'查'});
+ }
+ var order=[['查','查　探'],['囊','行　囊'],['異','異　聞'],['人','人　情'],['常','生　計'],['走','走　動']];
  var h='';
  for(var g=0;g<order.length;g++){
   var grp=[];
@@ -3209,6 +3259,7 @@ function renderChoices(){
  for(i=0;i<bs.length;i++){
   bs[i].onclick=function(){
    var idx=parseInt(this.getAttribute('data-act'),10);
+   if(idx<0){var km={'-1':'obs','-2':'ask','-3':'probe'};dInvest(S,km[''+idx]);save();draw();return;}
    var t=_ACTS[idx];
    if(!t)return;
    if(t._use){
@@ -3351,8 +3402,11 @@ function showMap(){
      if(S.sta<cost){say(S,'【不行】體力不夠走這段路。');draw();return;}
      if(to==='final'&&!(S.flags.metGu||S.flags.truthKnown)){say(S,'【不行】你還不知道紙淵的入口。');draw();return;}
      if(to==='capital'&&!(S.flags.metGu||S.flags.liuHeart||S.flags.motherClue||S.flags.fenglingCard||S.flags.clerk||S.flags.royalKin||S.flags.guard)){say(S,'【不行】你還沒有能進京的由頭。');draw();return;}
+     dEnsure(S);
+     if(S.dark.t<=0){say(S,'【時候】今日的時候用盡了，走不動。先找個地方過夜。');closeModal();draw();return;}
+     S.dark.t-=1;
      S.sta-=cost;
-     closeModal();gotoScene(S,to);save();draw();
+     closeModal();gotoScene(S,to);dTide(S,1,'你換了地方，有人跟著換了地方。');save();draw();
     };
    }
   };
@@ -4376,6 +4430,10 @@ function dlgEnd(){
  if(!S||!S.talk)return;
  var k=S.talk.k;
  S.flags['dlg_'+k]=1;S.flags['met_'+k]=1;
+ if(FAC_OF[k]&&S.dark){S.dark.fac[FAC_OF[k]]=(S.dark.fac[FAC_OF[k]]||0)+1;
+  var rival=FAC_OF[k]==='court'?'salt':(FAC_OF[k]==='salt'?'court':'salt');
+  S.dark.fac[rival]=(S.dark.fac[rival]||0)-1;
+  S.dark.tr=Math.max(0,Math.min(10,S.dark.tr+1));}
  S.log.push({cls:'sys',text:'【交談結束】'+castName(k)+'把話收回去，重新做手裡的事。'});
  S.talk=null;
  save();draw();
@@ -4430,6 +4488,128 @@ var NPC_DATA = [{"id": "p001", "name": "李有慶", "title": "樵夫", "scene": 
 function castName(k){var c=CHARS[k];if(c)return c.name;var p=npcById(k);return p?p.name:'某人';}
 function castTitle(k){var c=CHARS[k];if(c)return c.title||'';var p=npcById(k);return p?p.title:'';}
 function npcById(id){for(var i=0;i<NPC_DATA.length;i++){if(NPC_DATA[i].id===id)return NPC_DATA[i];}return null;}
+
+/* ===== v25 · 暗流：時間 / 信任 / 底氣 / 時鐘 / 調查 ===== */
+var TIDE_MAX=6, DAY_TIME=8;
+var FAC_NAME={court:'清字堂',paper:'紙行',salt:'鹽幫'};
+var FAC_OF={jiang:'court',wan:'court',lu:'court',gu:'paper',tang:'paper',bai:'paper',wen:'paper',
+            qin:'paper',shen:'salt',shi:'salt',han:'salt',liu:'salt',luo:'salt',su:'salt',xue:'salt'};
+var CLUE_POOL=[
+ '牆腳補過一道灰，顏色比別處白，補的人手很穩。',
+ '桌上的茶是兩隻杯，只有一隻動過。',
+ '門閂裝反了，從外頭也能撥開。',
+ '地磚有一塊是新的，邊緣還沒磨圓。',
+ '窗欞內側有幾道細刮痕，指甲留下的。',
+ '帳冊缺了一頁，撕口很齊，是用刀裁的。',
+ '炭盆裡有一角沒燒完的紙，字是反的。',
+ '牆上掛的畫歪了半分，後面是空的。',
+ '有人每晚同一個時辰經過，腳步在門口停一下。',
+ '枕下有藥渣，氣味苦，不像本地鋪子配的。'
+];
+var TIDE_EV=[
+ {t:'清字堂的人來查戶籍，把你的名字抄走了。',fx:function(s){s.silver=Math.max(0,s.silver-12);s.fame=Math.max(0,s.fame-3);s.dark.tr=Math.max(0,s.dark.tr-1);}},
+ {t:'巷口有人等你。你沒看清臉，肋骨上挨了一下。',fx:function(s){s.dark.nv=Math.max(0,s.dark.nv-1);s.sta=Math.max(1,s.sta-6);}},
+ {t:'客棧的房錢有人先付了。櫃上留了一句話：不必問是誰。',fx:function(s){s.dark.tr=Math.min(10,s.dark.tr+1);s.dark.nv=Math.min(10,s.dark.nv+1);}},
+ {t:'你的名字被人用炭寫在牆上，第二天就有人來問。',fx:function(s){var k=CHARS_ORDER[Math.floor(Math.random()*CHARS_ORDER.length)];s.fav[k]=Math.max(0,(s.fav[k]||0)-5);s.fame=Math.max(0,s.fame-4);}},
+ {t:'你寄放的東西被扣了，理由是「來歷不明」。',fx:function(s){s.silver=Math.max(0,s.silver-18);}},
+ {t:'一個陌生人塞給你一張紙，什麼也沒說就走了。',fx:function(s){s.dark.cl++;s.pot+=12;say(s,'紙上是半行字，筆跡和當票簿上的一樣。');}},
+ {t:'夜裡有人翻過你的包袱，東西沒少，位置全變了。',fx:function(s){s.dark.nv=Math.max(0,s.dark.nv-1);say(s,'他翻得很從容，像在找一件特定的東西。');}},
+ {t:'有人替你擋了一刀，血滴在你的鞋面上。',fx:function(s){s.dark.nv=Math.min(10,s.dark.nv+1);s.sta=Math.max(1,s.sta-4);}}
+];
+function dEnsure(s){
+ if(!s)return;
+ if(!s.dark)s.dark={c:0,t:DAY_TIME,tr:5,nv:5,inv:{},cl:0,day:s.day||1,fac:{court:0,paper:0,salt:0},ev:0};
+ var d=s.dark;
+ if(typeof d.c!=='number')d.c=0;
+ if(typeof d.t!=='number')d.t=DAY_TIME;
+ if(typeof d.tr!=='number')d.tr=5;
+ if(typeof d.nv!=='number')d.nv=5;
+ if(!d.inv)d.inv={};
+ if(typeof d.cl!=='number')d.cl=0;
+ if(!d.fac)d.fac={court:0,paper:0,salt:0};
+ if(typeof d.ev!=='number')d.ev=0;
+ if(typeof d.day!=='number')d.day=s.day||1;
+}
+function dTide(s,n,why){
+ dEnsure(s);
+ s.dark.c+=n;
+ if(n>0&&why)say(s,'【暗流 +'+n+'】'+why);
+ if(s.dark.c>=TIDE_MAX)dFire(s);
+}
+function dFire(s){
+ dEnsure(s);
+ var e=TIDE_EV[s.dark.ev%TIDE_EV.length];
+ s.dark.ev++;
+ s.log.push({cls:'danger',text:'【暗湧】該來的還是來了。'});
+ s.log.push({cls:'narr',text:e.t});
+ e.fx(s);
+ s.dark.c=3;
+ say(s,'（時鐘回到 3。它不會停，只是慢了一點。）');
+}
+function dSummary(s){
+ dEnsure(s);
+ s.log.push({cls:'gain',text:'第 '+s.day+' 日 · 存檔摘要'});
+ say(s,'已得線索 '+s.dark.cl+' 條；底氣 '+s.dark.nv+'／10，信任 '+s.dark.tr+'／10；暗流 '+s.dark.c+'／6，尚有 '+(TIDE_MAX-s.dark.c)+' 格。');
+}
+function dRest(s){
+ dEnsure(s);
+ s.day++;
+ s.dark.t=DAY_TIME;
+ s.sta=Math.min(s.staMax,s.sta+8);
+ moodTo(s,4);
+ say(s,'你找了個避風的地方靠了一夜。醒來時天還沒亮，街上有人推車經過。');
+ dTide(s,1,'拖延也會被記帳。');
+}
+function dInvest(s,kind){
+ dEnsure(s);
+ var sc=s.scene;
+ var used=s.dark.inv[sc]||0;
+ if(used>=3){say(s,'此地能問的都問過了，再問只會招人眼。');return;}
+ s.dark.inv[sc]=used+1;
+ s.sta=Math.max(1,s.sta-2);
+ s.dark.t=Math.max(0,s.dark.t-1);
+ var act={obs:'你站在角落，看了很久。',ask:'你請人喝了一碗，順口問了兩句。',probe:'你說了一句不該說的話，看對方怎麼接。'}[kind]||'你留了心。';
+ say(s,act);
+ dTide(s,1,'調查會留下痕跡。');
+ var p=0.5+s.dark.nv*0.03+(s.attrs.wu*0.02);
+ if(Math.random()<p){
+  s.dark.cl++;s.pot+=10;
+  var line=CLUE_POOL[Math.floor(Math.random()*CLUE_POOL.length)];
+  s.log.push({cls:'clue',text:line});
+  gain(s,'線索 +1（共 '+s.dark.cl+' 條）、潛能 +10');
+  if(s.dark.cl===5){s.pot+=20;say(s,'五條線索拼在一起，你開始看得出這地方的路數。潛能 +20。');}
+  if(s.dark.cl===10){s.dark.nv=Math.min(10,s.dark.nv+1);say(s,'十條了。你不再靠猜。底氣 +1。');}
+ }else{
+  s.dark.nv=Math.max(0,s.dark.nv-1);
+  s.pot+=4;
+  say(s,'對方把話岔開了。你沒問到要緊的，只記下他一瞬間的表情。');
+  gain(s,'失敗前進：底氣 −1、潛能 +4');
+ }
+ if(s.dark.nv<=0){
+  s.dark.nv=0;
+  say(s,'【底氣見底】你還站著，但手在抖。這條路走到最後，代價會比別人重。');
+  s.flags.broken=1;
+ }
+}
+function darkPanel(){
+ if(!S)return;dEnsure(S);
+ var d=S.dark,h='';
+ h+='<div class="tiers">三條資源、一個時鐘。行動換線索，線索換路，路要付時間。</div>';
+ h+='<div class="dk-row"><span>時間</span><b>'+d.t+' / '+DAY_TIME+'</b><i style="width:'+(d.t/DAY_TIME*100)+'%"></i></div>';
+ h+='<div class="dk-row"><span>信任</span><b>'+d.tr+' / 10</b><i class="g" style="width:'+(d.tr*10)+'%"></i></div>';
+ h+='<div class="dk-row"><span>底氣</span><b>'+d.nv+' / 10</b><i class="r" style="width:'+(d.nv*10)+'%"></i></div>';
+ h+='<div class="dk-row warn"><span>暗流</span><b>'+d.c+' / '+TIDE_MAX+'</b><i class="w" style="width:'+(d.c/TIDE_MAX*100)+'%"></i></div>';
+ h+='<div class="tip" style="margin-top:10px">時鐘每走一格，江湖就多看你一眼。滿 6 格，會發生一件你攔不住的事，之後回到 3。</div>';
+ h+='<div class="step-t" style="margin-top:16px">立 場</div>';
+ ['court','paper','salt'].forEach(function(f){
+  var v=d.fac[f]||0;
+  h+='<div class="dk-row"><span>'+FAC_NAME[f]+'</span><b>'+(v>0?'+':'')+v+'</b><i style="width:'+Math.min(100,Math.abs(v)*20)+'%"></i></div>';
+ });
+ h+='<div class="tip">你替誰說話，另一邊就記住你。立場不加分，只決定誰在暗處等你。</div>';
+ h+='<div class="step-t" style="margin-top:16px">線 索 · '+d.cl+' 條</div>';
+ h+='<div class="tip">調查（觀察／打聽／試探）每處最多三次，每次推進一格暗流。線索到 5、10 條各有一次長進。</div>';
+ openModal('暗 流',h);
+}
 
 /* ---- 清理稀疏動作陣列（早前補丁遺留的洞） ---- */
 (function(){
@@ -4565,6 +4745,7 @@ function restartGame(){
  $('btnStatus').onclick=showStatus;
  $('btnCast').onclick=showCast;
  $('btnCodex').onclick=showCodex;
+ if($('btnDark'))$('btnDark').onclick=darkPanel;
  $('btnMap').onclick=showMap;
  var _br=$('btnRestart');if(_br)_br.onclick=restartGame;
  if($('btnMenu'))$('btnMenu').onclick=showMenu;
@@ -4575,6 +4756,7 @@ function restartGame(){
   draw();
  }else{renderCreate();}
 })();
+
 
 
 
