@@ -314,6 +314,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -3043,6 +3044,7 @@ function checkDeath(s){
  ending(s,'lijie');
 }
 
+var _NPCHERE=[];
 function act(a){
  if(!S||S.ended)return;
  dEnsure(S);
@@ -3220,9 +3222,19 @@ function renderChoices(){
  if(S.dark.t<=0){
   var box0=$('choices');
   box0.innerHTML='<div class="dlg-h">今日的時候用盡了</div>'
-   +'<button class="choice" data-rest="1"><span class="txt">找個避風處靠一夜（體力 +8、日 +1）</span><span class="cost">暗流 +1</span></button>';
+   +'<button class="choice" data-rest="1"><span class="txt">找個避風處靠一夜（體力 +8、日 +1）</span><span class="cost">暗流 +1</span></button>'
+   +'<button class="choice" data-late="1" '+(S.sta>10?'':'disabled')+'><span class="txt">再撐一更（時間 +3、體力 −8）</span><span class="cost">暗流 +1</span></button>';
   var rb=box0.querySelector('[data-rest]');
   if(rb)rb.onclick=function(){dRest(S);save();draw();};
+  var lb=box0.querySelector('[data-late]');
+  if(lb)lb.onclick=function(){
+   if(S.sta<=10){say(S,'再撐一更，人就倒了。');draw();return;}
+   S.dark.t=3;S.sta=Math.max(1,S.sta-8);S.dark.nv=Math.max(0,S.dark.nv-1);
+   say(S,'你又坐了回去。燈芯燒短了一截，眼睛開始發澀。');
+   gain(S,'底氣 −1');
+   dTide(S,1,'熬夜的人，第二天都看得出來。');
+   save();draw();
+  };
   return;
  }
  for(i=0;i<all.length;i++){
@@ -3234,10 +3246,19 @@ function renderChoices(){
  }
  _ACTS=all;
  var used=(S.dark.inv[S.scene]||0);
+ _NPCHERE=npcHere(S);
  if(used<3){
   items.unshift({a:{label:'觀察：站著看，不急著問',_inv:'obs',cost:2},idx:-1,ok:true,why:'',cat:'查'});
   items.unshift({a:{label:'打聽：請人喝一碗，順口問',_inv:'ask',cost:2},idx:-2,ok:true,why:'',cat:'查'});
   items.unshift({a:{label:'試探：說一句不該說的，看誰接',_inv:'probe',cost:2},idx:-3,ok:true,why:'',cat:'查'});
+ }
+ for(i=0;i<_NPCHERE.length&&i<3;i++){
+  var pn=_NPCHERE[i],pc=npcAskCount(S,pn.id);
+  items.unshift({a:{label:'向'+pn.name+'（'+pn.title+'）打聽'+(pc>=2?'｜他不會再說了':'')},idx:-20-i,ok:pc<3,why:'該說的都說了',cat:'查'});
+ }
+ for(i=0;i<_NPCHERE.length&&i<3;i++){
+  var qn=_NPCHERE[i];
+  items.unshift({a:{label:'與'+qn.name+'說兩句'+((S.flags['nc_'+qn.id+'_'+S.dark.day])?'｜今日已談':''),_npc:qn.id,cost:1},idx:-40-i,ok:!(S.flags['nc_'+qn.id+'_'+S.dark.day]),why:'今日已談',cat:'人'});
  }
  var order=[['查','查　探'],['囊','行　囊'],['異','異　聞'],['人','人　情'],['常','生　計'],['走','走　動']];
  var h='';
@@ -3259,7 +3280,10 @@ function renderChoices(){
  for(i=0;i<bs.length;i++){
   bs[i].onclick=function(){
    var idx=parseInt(this.getAttribute('data-act'),10);
-   if(idx<0){var km={'-1':'obs','-2':'ask','-3':'probe'};dInvest(S,km[''+idx]);save();draw();return;}
+   if(idx<0){
+    if(idx<=-40&&idx>-60){var nq=_NPCHERE[-40-idx];if(nq){dNpcChat(S,nq);save();draw();}return;}
+    if(idx<=-20&&idx>-40){var nn=_NPCHERE[-20-idx];if(nn){dAskNpc(S,nn);save();draw();}return;}
+    var km={'-1':'obs','-2':'ask','-3':'probe'};dInvest(S,km[''+idx]);save();draw();return;}
    var t=_ACTS[idx];
    if(!t)return;
    if(t._use){
@@ -4608,8 +4632,137 @@ function darkPanel(){
  h+='<div class="tip">你替誰說話，另一邊就記住你。立場不加分，只決定誰在暗處等你。</div>';
  h+='<div class="step-t" style="margin-top:16px">線 索 · '+d.cl+' 條</div>';
  h+='<div class="tip">調查（觀察／打聽／試探）每處最多三次，每次推進一格暗流。線索到 5、10 條各有一次長進。</div>';
+ h+='<div class="tip">場景裡有人，就可以具名打聽。第一回他給你一句閒話，第二回才給你心事。第三回他要你拿東西換。</div>';
  openModal('暗 流',h);
 }
+
+/* ===== v26 · 場景人物：可具名打聽、可閒談 ===== */
+var NPC_LINE1=[
+ '他說話時手一直在動，動的比說的多。',
+ '他把「不知道」三個字說得比別的都快。',
+ '他答話之前先看了一眼門口。',
+ '他提到價錢時聲音低了半分。',
+ '他記得那個日子，記得太準。',
+ '他說「我們這種人」的時候，看了你一眼。'
+];
+var NPC_LINE2={
+ '樵夫':'他砍柴的地方，本來不該有那麼多新樁。',
+ '採藥人':'他收的藥裡有一味，治不好病，只讓人睡得沈。',
+ '走方郎中':'他嘴裡那樁「急症」，時辰對不上。',
+ '更夫':'他聽得出門是從裡頭開的。這種本事，衙門也用得上。',
+ '趕車的':'他載過不讓問的東西，而且知道那東西去了哪。',
+ '茶博士':'第三泡才說真話。他要說的其實不是茶。',
+ '酒保':'他記得誰欠帳、誰哭過。這種帳本，比衙門的厚。',
+ '賭坊伙計':'贏錢的人回頭看一眼，他在門後記著誰回頭。',
+ '捕快':'他不喜歡太乾淨的案子。意思是這案子不乾淨。',
+ '書肆伙計':'缺的那幾頁，他看過。他不敢補。',
+ '繡娘':'訂嫁衣的日子改了三次，改的人不是新娘。',
+ '當鋪朝奉':'死當的東西他一件沒扔，包括那塊銅牌。',
+ '船娘':'水底下的舊城，他知道哪一段還露著牆角。',
+ '琴師':'那支曲子有人每晚點，點的人從不說話。',
+ '皮貨販':'他怕官府換章程。他手上有照著舊章程的東西。',
+ '驛卒':'牆上的名字，他刻過一半。',
+ '馬市牙人':'買十二匹馬付官銀的那隊人，他認得臉。',
+ '老卒':'軍糧少兩成，他知道是誰拿的，也知道誰裝不知道。',
+ '鹽工':'鹽倉的鎖換了新的，換鎖的人沒帶鑰匙走。',
+ '票號伙計':'收款人寫死人的名字。那筆銀子，有人簽了字。',
+ '麥客':'一年走三個省，他哪個省的規矩都記得。',
+ '陶工':'缸口太小。那不是裝酒的。',
+ '駝夫':'城外的井水變苦，是上游有人動了土。',
+ '縴夫':'上游修壩，水一天淺一分。有人想讓船走不動。',
+ '織娘':'生絲漲價，東家不高興。不高興的不是價。',
+ '刻書匠':'那疊要他照刻的紙，他留了一張在枕下。',
+ '染匠':'那匹白布染過一次又送來。要的不是顏色。',
+ '米商':'那批來路不明的米，他數過袋數，少了一袋。',
+ '挑夫':'箱子上同樣的印，他抬過四次，四次都往同一個方向。',
+ '瓷工':'官窯挑走最好的三次，第四次沒挑，全要了。',
+ '紙匠':'要印帳冊的厚紙，訂的人沒留名字。',
+ '涼茶鋪':'對面那家三天沒出門。他每天多煮一碗，沒人來拿。',
+ '花販':'那位娘子每日買一枝，從不講價。她在等人。',
+ '糖匠':'五十斤糖說要辦喜事。這條巷沒人辦喜事。',
+ '艇家':'半夜進港的大船不點燈，靠的是誰給的引水。',
+ '通事':'單子上的數目對不上。錯的那一欄，是他自己填的。',
+ '船匠':'艙底的血說是魚血。魚血不會那樣乾。',
+ '背夫':'半山那戶搬走了，夜裡聽見水聲。那是有人在下頭挖。',
+ '竹匠':'封口的竹筒，他要多少有多少，從不問裝什麼。',
+ '馬幫鍋頭':'埡口新立的木牌，不認得的字，他照著描過一遍。',
+ '老卒':'這牆修七回塌七回。塌的地方，同一段。'
+};
+function npcHere(s){
+ var out=[];
+ for(var i=0;i<NPC_DATA.length;i++){if(NPC_DATA[i].scene===s.scene)out.push(NPC_DATA[i]);}
+ return out;
+}
+function npcAskCount(s,id){return s.flags['nask_'+id]||0;}
+function npcLine2(n){
+ if(NPC_LINE2[n.title])return NPC_LINE2[n.title];
+ return n.heart;
+}
+function dAskNpc(s,n){
+ dEnsure(s);
+ var c=npcAskCount(s,n.id);
+ if(c>=3){say(s,'「該說的都說了。」'+n.name+'把碗放下，不再看你。');return;}
+ if(s.dark.t<=0){say(s,'【時候】今日沒時間再坐下來問了。');return;}
+ s.dark.t=Math.max(0,s.dark.t-1);
+ s.sta=Math.max(1,s.sta-1);
+ dTide(s,1,'你在他面前多坐了一刻，外頭有人記著。');
+ s.flags['nask_'+n.id]=c+1;
+ s.flags['met_'+n.id]=1;
+ if(c===0){
+  var p=0.62+s.dark.nv*0.02+(s.dark.tr>=7?0.12:0);
+  if(Math.random()<p){
+   s.dark.cl++;s.pot+=8;
+   gain(s,'線索 +1（共 '+s.dark.cl+' 條）、潛能 +8');
+   s.log.push({cls:'clue',text:'【'+n.name+'·'+n.title+'】'+n.chat});
+   s.log.push({cls:'narr',text:NPC_LINE1[(c+n.name.length)%NPC_LINE1.length]});
+   say(s,'你陪他坐了一會兒。他沒問你是誰，就先說了：'+n.chat+'　你再問，他就不答了。');
+  }else{
+   s.dark.tr=Math.max(0,s.dark.tr-1);
+   s.pot+=3;
+   say(s,'他把你當成衙門的人，話到一半就收了。你什麼也沒問到。');
+   gain(s,'失敗前進：信任 −1、潛能 +3');
+  }
+ }else if(c===1){
+  var p2=0.5+s.dark.nv*0.025;
+  if(Math.random()<p2){
+   s.dark.cl+=2;s.pot+=14;s.dark.nv=Math.min(10,s.dark.nv+1);
+   s.flags['npcheart_'+n.id]=1;
+   gain(s,'深層線索 +2（共 '+s.dark.cl+' 條）、潛能 +14、底氣 +1');
+   s.log.push({cls:'clue',text:'【心事·'+n.name+'】'+npcLine2(n)});
+   say(s,'你把碗推過去，又添了一次。他看了很久，才說：'+npcLine2(n));
+   if(n.region)say(s,'（'+n.region+'的人，話都留一半。這半句是他自己留的。）');
+  }else{
+   s.dark.tr=Math.max(0,s.dark.tr-1);
+   say(s,'他把話繞回天氣。你再追，他就起身走了。');
+   gain(s,'失敗前進：信任 −1');
+  }
+ }else{
+  say(s,'「你要問的，我給不了。」他伸手：「拿東西換。」');
+  if(s.silver>=10){s.silver-=10;say(s,'你放了十兩在桌上。他收了，卻只是搖頭：「不夠。」');}
+  else{say(s,'你摸不出東西來。他笑了一下，那笑不好看。');}
+  s.dark.nv=Math.max(0,s.dark.nv-1);
+  gain(s,'底氣 −1');
+ }
+}
+function dNpcChat(s,n){
+ dEnsure(s);
+ if(s.dark.t<=0){say(s,'【時候】今日的時候用盡了。');return;}
+ var dy=s.dark.day;
+ if(s.flags['nc_'+n.id+'_'+dy]){say(s,'他今日已經與你說過了。再坐下去，就要惹人疑心。');return;}
+ s.flags['nc_'+n.id+'_'+dy]=1;
+ s.flags['met_'+n.id]=1;
+ s.dark.t=Math.max(0,s.dark.t-1);
+ s.sta=Math.max(1,s.sta-1);
+ s.pot+=3;
+ var c=npcAskCount(s,n.id);
+ var line=(c===0?n.talk:(c===1?n.chat:npchLine2Safe(n)));
+ say(s,'你在他旁邊坐下。他沒趕你，只顧手上的活。');
+ say(s,'　「'+line+'」');
+ dTide(s,1,'你在他這裡待久了，別人也看得見。');
+ s.dark.tr=Math.min(10,s.dark.tr+1);
+ gain(s,'潛能 +3、信任 +1');
+}
+function npchLine2Safe(n){try{return npcLine2(n);}catch(e){return n.heart;}}
 
 /* ---- 清理稀疏動作陣列（早前補丁遺留的洞） ---- */
 (function(){
@@ -4756,6 +4909,7 @@ function restartGame(){
   draw();
  }else{renderCreate();}
 })();
+
 
 
 
