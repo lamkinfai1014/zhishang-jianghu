@@ -318,6 +318,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -4605,19 +4606,31 @@ function renderTalk(){
  var box=$('choices');
  var d=DLG_DATA[S.talk.k],node=d[S.talk.n];
  if(!node||!node.ch){
+  var k0=S.talk.k,h='';
   /* v29 規則：她心願了結，交談的收尾會多一句只屬於這條線的話 */
-  if(S.flags['wish_'+S.talk.k]&&!S.flags['wishsay_'+S.talk.k]&&WISH[S.talk.k]){
-   box.innerHTML='<button class="choice dlg" data-wish="1"><span class="txt">（她那件事，你還記得）</span></button>'
-    +'<button class="choice dlg quiet" onclick="dlgEnd()"><span class="txt">（不說了）</span></button>';
-   var wb=box.querySelector('[data-wish]');
-   if(wb)wb.onclick=function(){
-    var kk=S.talk.k;S.flags['wishsay_'+kk]=1;
-    say(S,WISH[kk].s2);say(S,'她沒接話，只是把手邊的東西挪了挪，給你騰出半張桌面。');
-    dlgEnd();
-   };
-   return;
+  if(S.flags['wish_'+k0]&&!S.flags['wishsay_'+k0]&&WISH[k0]){
+   h+='<button class="choice dlg" data-wish="1"><span class="txt">（她那件事，你還記得）</span></button>';
   }
-  box.innerHTML='<button class="choice" onclick="dlgEnd()"><span class="txt">（點了點頭，不再問）</span><span class="cost">結束</span></button>';
+  /* v30 規則：好感過三十，收尾時她會露出一件想托你辦的事；只露一次 */
+  if(ERRAND[k0]&&(S.fav[k0]||0)>=30&&!S.flags['errand_'+k0]){
+   h+='<button class="choice dlg" data-errand="1"><span class="txt">（她像是有事要托你）</span></button>';
+  }
+  h+='<button class="choice" onclick="dlgEnd()"><span class="txt">（點了點頭，不再問）</span><span class="cost">結束</span></button>';
+  box.innerHTML=h;
+  var wb=box.querySelector('[data-wish]');
+  if(wb)wb.onclick=function(){
+   var kk=S.talk.k;S.flags['wishsay_'+kk]=1;
+   say(S,WISH[kk].s2);say(S,'她沒接話，只是把手邊的東西挪了挪，給你騰出半張桌面。');
+   dlgEnd();
+  };
+  var eb=box.querySelector('[data-errand]');
+  if(eb)eb.onclick=function(){
+   var kk=S.talk.k,e=ERRAND[kk];if(!e)return;
+   S.flags['errand_'+kk]=1;
+   say(S,e.ask);
+   say(S,'（這件事記下了。要走的地方，她方才已經說了。）');
+   dlgEnd();
+  };
   return;
  }
  var h='<div class="dlg-h">與 '+esc(castName(S.talk.k))+' 交談　·　'+esc(castTitle(S.talk.k))+'</div>';
@@ -5184,6 +5197,108 @@ function dHireNpc(s,n){
  else gain(s,'人物線索 +1、潛能 +6（銀 12 兩）');
 }
 
+/* ===== v30 · 她托你跑一趟：十五件差事，取物、交付都是地方上的事 ===== */
+var ERRAND={
+ shen:{sc:'post',what:'那封沒署名的信',clue:'驛站 · 三年沒取的信',
+  ask:'她把一張紙條推到你面前，上面只有一個地名。「驛站有我一封信，寄了三年，沒人取。」',
+  go:'驛站的人翻了很久，才從最底下抽出那封。信封上的字很輕，像怕被人看見。',
+  back:'她拆開看了兩行，就折回去。「是我夫君寄的。他走的那年，信還沒到。」'},
+ su:{sc:'drug',what:'一包沒寫名字的藥材',clue:'藥市 · 沒署名的藥包',
+  ask:'「藥市第三個攤子上，有一包沒寫名字的。掌櫃不肯賣給生人。」她說完，把藥鋤靠在門邊。',
+  go:'攤上的老人打量你半晌，才從竹簍底下摸出一包。紙上沒有字，只有一點褐色的指印。',
+  back:'她拆開聞了聞，眉頭鬆了一點。「是我師父的方子。他死後，這味藥就斷了。」'},
+ liu:{sc:'gang',what:'寨門上掛的劍穗',clue:'山賊寨 · 門樓上的劍穗',
+  ask:'「山賊寨的門樓上掛著一串劍穗。那是我師姐的。」她把劍橫在膝上，不再說話。',
+  go:'寨門下沒人。你抬手把劍穗解下來，繩子斷得乾淨，像有人先剪過。',
+  back:'她把劍穗繞在劍柄上，繞了三圈。「師姐上山那年，也是這樣繞的。」'},
+ bai:{sc:'bookshop',what:'一冊舊曲本',clue:'書坊 · 藍皮曲本',
+  ask:'「書坊最裡面那格，有冊曲本，封皮是藍的。」她替你斟茶，斟到七分就停。',
+  go:'書坊的伙計說那冊不賣。你把她的名字報了，伙計愣了一下，從櫃底拿出來。',
+  back:'她翻到折角那一頁，指尖停住。「這是我十六歲唱的。那時候還有人聽。」'},
+ luo:{sc:'shore',what:'一隻空鳥籠',clue:'江邊 · 掛了半月的空籠',
+  ask:'「江邊有隻空鳥籠，掛了半個月。你去替我拿回來。」她說著，把斷翅的雀往懷裡收了收。',
+  go:'鳥籠掛在柳枝上，籠底的草還是新的。你取下時，江風把它吹得晃了一下。',
+  back:'她把鳥籠擦乾淨，放進灶邊。「以後不用了。牠會自己回來。」'},
+ han:{sc:'post',what:'鏢箱底下壓的鑰匙',clue:'鏢局 · 空箱子與刀痕鑰匙',
+  ask:'「驛站寄存著一隻鏢箱，鑰匙壓在箱底。你去取，別問裡面是什麼。」她把腰牌解下來給你。',
+  go:'驛站的人驗了腰牌，把箱子抬出來。鑰匙果然壓在底下，銅面上有一道刀痕。',
+  back:'她接過鑰匙，掂了掂。「這箱子裡是空。我要的只是這把鑰匙。」'},
+ wen:{sc:'porridge',what:'粥攤牆上的木牌',clue:'粥攤 · 三碗粥的欠牌',
+  ask:'「巷口粥攤的牆上，掛著一塊木牌，寫著我名字。你去替我摘了。」她一邊擦灶，一邊說。',
+  go:'粥攤的老婦看了你一眼，把木牌從牆上取下來，抹了抹上面的油。「她還記得欠我三碗。」',
+  back:'她把木牌劈了，扔進灶裡。「欠人的東西，燒了才算還。」'},
+ qin:{sc:'oldhouse',what:'當鋪後堂的舊帳',clue:'舊當鋪 · 記到死前一日的帳',
+  ask:'「舊當鋪的後堂，有一本記帳簿。掌櫃不會給你看，除非你說是替我來的。」',
+  go:'掌櫃聽完，從抽屜裡取出一本，翻到最後一頁，撕下來給你。',
+  back:'她對著那頁看了一會，笑了一聲。「我爹的帳，記到死前一日。那日他還在算利息。」'},
+ wan:{sc:'market',what:'市上寄錯的包袱',clue:'市上 · 寫著三號房的包袱',
+  ask:'「市東頭有人寄錯了一隻包袱，寫的是三號房。你去拿回來。」她把房牌遞給你。',
+  go:'攤主核對了房牌，把包袱推過來。包袱皮上有水漬，像是淋過雨。',
+  back:'她解開包袱，裡面是件舊衣。她抖開，看了看袖口。「是我娘的。她走時沒帶走。」'},
+ lu:{sc:'yizhuang',what:'義莊裡一塊沒人認的牌位',clue:'義莊 · 沒人認的牌位',
+  ask:'「義莊西牆有一塊牌位，沒人認。你去看看，上面寫的是不是這個名字。」她寫了一個字給你。',
+  go:'義莊的看守提著燈帶你進去。牌位積了灰，你抹開，那個字清清楚楚。',
+  back:'她看完，久久沒有說話。「是我弟弟。他走的時候，我沒錢給他立牌。」'},
+ jiang:{sc:'capital',what:'城門口退了三次的信',clue:'京城 · 退了三次的舊信',
+  ask:'「京城驛站有我的一封信，退了三次。」她把一枚舊銅錢放在桌上，「拿這個去。」',
+  go:'驛吏見了銅錢，從一疊退回的信裡抽出一封。封口沒拆，紅蠟已經發黑。',
+  back:'她把信收進袖子，沒有拆。「不用看了。他要是想我，會自己來。」'},
+ gu:{sc:'bookshop',what:'書坊櫃底的蒙書',clue:'書坊 · 第一頁寫著小名的蒙書',
+  ask:'「書坊櫃底壓著一冊蒙書，第一頁寫著我的名字。你去替我拿回來。」',
+  go:'伙計搬開兩箱書，才摸出那冊。紙頁薄得透光，第一頁果然有幾個小字。',
+  back:'她翻到第一頁，看了一會，把書合上。「我七歲寫的。那時候字還很醜。」'},
+ tang:{sc:'market',what:'布行留的一塊邊角',clue:'布行 · 留了一個月的邊角料',
+  ask:'「市上布行替我留了一塊邊角料，說好上個月去取。」她低頭理著線，聲音很輕。',
+  go:'布行的夥計找了半天，從櫃後拿出一小塊布，顏色發暗。「再不來，我們就當抹布了。」',
+  back:'她把布攤在膝上，比了比。「夠做一雙鞋面。做給誰，我還沒想好。」'},
+ shi:{sc:'qingzi',what:'河上漂的一盞河燈',clue:'秦淮河 · 泡爛的河燈',
+  ask:'「秦淮河上有一盞河燈，漂了三日。你去替我撈上來。」她把一枝竹竿靠在門後。',
+  go:'燈已經滅了，紙糊爛了一角。你用竹竿挑過來，裡面的字被水泡得看不清。',
+  back:'她把燈拆開，取出那張紙，看了很久。「是我寫的。寫給一個不會來的人。」'},
+ xue:{sc:'clinic',what:'藥櫃裡半張方子',clue:'診所 · 只剩半截的方子',
+  ask:'「診所的藥櫃最上層，有半張方子，只剩下半截。」她把鑰匙給你，「別讓掌櫃看見。」',
+  go:'藥櫃上層積了陳年的灰。半張方子壓在底下，字跡被蟲蛀了幾個洞。',
+  back:'她對著光看了很久，把方子夾進書裡。「另半張，我燒了。那時候以為這輩子用不上。」'}
+};
+function dErrandGo(s,k){
+ var e=ERRAND[k],ch=CHARS[k];if(!e||!ch)return;
+ if(!s.flags['errand_'+k]){say(s,'這件事還沒有人托你。');return;}
+ if(s.flags['errandd_'+k]){say(s,'東西已經取過了。');return;}
+ s.flags['errandd_'+k]=1;
+ s.pot+=6;
+ if(e.clue)clueAdd(s,'人物',ch.name+' · '+e.clue);
+ say(s,e.go);
+ say(s,'（回去交給她。）');
+ gain(s,'潛能 +6、人物線索一條');
+}
+function dErrandBack(s,k){
+ var e=ERRAND[k],ch=CHARS[k];if(!e||!ch)return;
+ if(s.flags['erranddone_'+k]){say(s,'這件事已經了了。');return;}
+ if(!s.flags['errandd_'+k]){say(s,'你還沒把東西取回來。');return;}
+ s.flags['erranddone_'+k]=1;
+ chGain(s,k,e.fav||8);s.pot+=(e.pot||8);
+ say(s,e.back);
+ say(s,'（這件事她記住了。）');
+ gain(s,'托辦了結 · 好感 +'+(e.fav||8)+'、潛能 +'+(e.pot||8));
+}
+/* v30 規則：取物在她說的地點，交付在她的地方；各扣一更，一生一趟 */
+(function(){
+ Object.keys(ERRAND).forEach(function(k){
+  var e=ERRAND[k],go=SCENES[e.sc],home=SCENES[DLG_SCENE[k]];
+  if(!CHARS[k])return;
+  if(go&&go.actions){
+   go.actions.push({label:'替'+CHARS[k].name+'取回'+e.what,cost:1,cat:'人',
+    hide:function(s){var kk=k;return !s.flags['errand_'+kk]||!!s.flags['errandd_'+kk];},
+    run:function(s){dErrandGo(s,k);}});
+  }
+  if(home&&home.actions){
+   home.actions.push({label:'把'+e.what+'交給'+CHARS[k].name,cost:1,cat:'人',
+    hide:function(s){var kk=k;return !s.flags['errandd_'+kk]||!!s.flags['erranddone_'+kk];},
+    run:function(s){dErrandBack(s,k);}});
+  }
+ });
+})();
+
 /* ===== v29 · 心願按鈕接進各人所在的場景 ===== */
 (function(){
  Object.keys(WISH).forEach(function(k){
@@ -5380,6 +5495,7 @@ function restartGame(){
   draw();
  }else{renderCreate();}
 })();
+
 
 
 
