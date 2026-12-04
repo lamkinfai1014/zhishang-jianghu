@@ -260,12 +260,13 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
 var ATTR_NAME={li:'力量',gu:'根骨',shen:'身法',nei:'內力',wu:'悟性'};
 var LVCOLOR={'凡':'#9a9a92','黃':'#c8a45c','玄':'#9a86d6','地':'#e6b458','天':'#d8635c'};
-var SAVE_KEY='zhishang_jianghu_v2';
+var SAVE_KEY='zhishang_jianghu_v3';
 
 var S=null, view='create';
 var pick={origin:null,destiny:null,cheat:false};
@@ -933,7 +934,7 @@ var PREF={shen:'絹帕',su:'香囊',liu:'詩箋',bai:'胭脂',luo:'糖包',
 function chGain(s,k,n){
  if(s.flags.charm)n=Math.round(n*1.3);
  if(s.flags.silk)n+=1;
- s.fav[k]=(s.fav[k]||0)+n;
+ s.fav[k]=Math.max(0,Math.min(100,(s.fav[k]||0)+n));
 }
 function cdReady(s,key,gap){return ((s.day-(s.cd[key]||0))>=gap);}
 function cdUse(s,key){s.cd[key]=s.day;}
@@ -3974,6 +3975,77 @@ renderCreate=function(){
  if(c.firstChild)c.insertBefore(box,c.firstChild);else c.appendChild(box);
 };
 
+/* ===== v20 · 一頓飯 · 存檔匯出匯入 ===== */
+var MEAL={shen:{dish:'桂花鹽水鴨',a:'她坐在你對面，把鴨皮那一層先片下來，放在你碗裡。',b:'吃到一半，她放下筷子，說起鹽場上那些她沒能救下的人。話很慢，像在數。'},su:{dish:'藥膳雞湯',a:'她先嘗了一口，才推給你：「不苦。」',b:'她把湯裡的紅棗一顆顆挑出來，說：這個補氣，你比我更需要。'},liu:{dish:'一碗熱湯麵',a:'她吃得極快，三兩下見底，然後才想起你還沒動。',b:'她說起劍宗每年冬天凍死的人，說那時她還小，只記得有人叫她別哭。'},bai:{dish:'蟹粉獅子頭',a:'她把獅子頭分成兩半，一半給你：「這樣才不會膩。」',b:'她講起十年前秦淮船上那一夜，講到拔劍就停了，只說：那時年輕。'},luo:{dish:'糖芋苗',a:'她吃得很小心，像怕把碗弄髒。吃完把碗底的糖水也喝了。',b:'她說起小時候在後園看戲，看得懂戲，卻看不懂看戲的人。'},han:{dish:'一碗爛肉麵',a:'她吃得滿頭汗，把袖子挽到手肘上。',b:'她說走鏢這些年，最怕的不是刀，是押鏢的人忽然說不必押了。'},wen:{dish:'醉仙樓的時令菜',a:'菜是她自己做的。她端上來時，手還在圍裙上擦。',b:'她說這灶上的火，燒了十幾年，燒得她忘了外頭是什麼樣子。'},qin:{dish:'千層糕',a:'她把糕切成小塊，一塊一塊排整齊。',b:'她算過一筆賬：這些年賭坊進出的銀子，夠修一條街。她說完自己笑了。'},wan:{dish:'酒釀圓子',a:'她只吃了半碗，說甜的吃多了會睏。',b:'她說十九年前那天字三號，她掃過一次，掃得很乾淨，像沒人住過。'},lu:{dish:'素麵',a:'她吃得安靜，筷子碰碗的聲音很輕。',b:'她說有些病人她救不回來，她記得住每一張臉，記得最清楚的是最後一個。'},jiang:{dish:'蓮子羹',a:'她用湯匙舀了很久才舀起一顆蓮子。',b:'她說出宮那年，宮裡的人都來送，送的禮她一件沒帶走。'},gu:{dish:'炒筍',a:'她吃飯時還拿著書，吃到一半才把書合上。',b:'她說書塾裡的孩子遲早要走，她只希望在走之前，他們認得幾個字。'},tang:{dish:'蜜糕',a:'她把蜜糕掰了一半，另一半包起來，說留著。',b:'她說柔記這塊招牌，是她爹留下來的，她不敢改一個字。'},shi:{dish:'江魚',a:'她吃魚不用吐刺，嚼兩下就下去了。',b:'她說水上的孩子生下來就在船上，一輩子上不了岸，上了岸會暈。'},xue:{dish:'紅棗粥',a:'她說粥要小火熬，急了就糊。',b:'她講起她師傅，講到一半停住，說：他走的時候，我在外頭採藥。'}};
+(function(){
+ var CS={'shen':'shen','su':'guru','liu':'sword','bai':'teahouse','luo':'suburb','han':'escort','wen':'tavern','qin':'casino','wan':'inn','lu':'clinic','jiang':'bath','gu':'school','tang':'market2','shi':'shore','xue':'drug'};
+ CHARS_ORDER.forEach(function(k){
+  var sc=CS[k];if(!sc||!SCENES[sc])return;
+  var m=MEAL[k];if(!m)return;
+  SCENES[sc].actions.push({label:'請她吃一頓飯（'+CHARS[k].name+'）',cost:3,
+   hide:function(s){return !s.flags['met_'+k]||(s.fav[k]||0)<40||(s.cd['meal_'+k]||-9)===s.day;},
+   req:function(s){if(s.silver<6)return '需碎銀 6 兩';return true;},
+   run:function(s){
+    s.cd['meal_'+k]=s.day;s.silver-=6;s.flags['meal_'+k]=1;
+    say(s,'你叫了一份'+m.dish+'，兩副碗筷。');
+    say(s,(s.fav[k]||0)>=70?m.b:m.a);
+    chGain(s,k,8);moodTo(s,13);s.pot+=10;
+    var cid=(s.fav[k]||0)>=75?'c28':'c27';
+    if(!s.flags['codex_'+cid]){s.flags['codex_'+cid]=1;say(s,'【紙譜】又添一條。');}
+    save();gain(s,'好感 +8、心情 +13、潛能 +10（碎銀 −6）');
+   }});
+ });
+})();
+(function(){
+ if(typeof CODEX==='undefined')return;
+ var C=[{id:'c27',t:'一頓飯',x:'江湖上最難的，不是請人吃一頓飯，是吃完這頓，下一次還敢不敢再請。'},{id:'c28',t:'飯桌上的話',x:'人在飯桌上說的話，比在刀口上說的真。因為飯要一口一口吃，話也是。'},{id:'c29',t:'灶上的火',x:'燒了十幾年的灶，火候早就不是誰能改的。守着灶的人，也就守着那個火候。'},{id:'c30',t:'送不出去的禮',x:'有些禮備好了，終究沒送出去。不是不敢，是送出去就等於把話說完了。'},{id:'c31',t:'船上的孩子',x:'水上的孩子生下來就在船上，一輩子不上岸。上了岸會暈，暈得比死還難受。'}];
+ for(var i=0;i<C.length;i++)CODEX.push(C[i]);
+})();
+
+/* 存檔匯出／匯入 */
+function exportSave(){
+ if(!S){alert('先在江湖裡走兩步，才有東西可以帶走。');return;}
+ var txt='';
+ try{txt=btoa(unescape(encodeURIComponent(JSON.stringify(S))));}catch(e){txt=JSON.stringify(S);}
+ var h='<div class="menu-note">這串字就是你的整段江湖。抄下來、貼給自己、帶去別的瀏覽器都行。<br>存檔只在本地，換機器就靠這一串。</div>';
+ h+='<textarea id="saveBox" style="width:100%;height:180px;background:#0e0f11;color:#cbb98f;border:1px solid rgba(200,164,92,.3);font-size:11px;line-height:1.5;padding:8px;box-sizing:border-box">'+esc(txt)+'</textarea>';
+ h+='<div class="tip" style="margin-top:8px">選中上面全部，複製。貼回去時用選單裡的「匯入存檔」。</div>';
+ openModal('匯 出 存 檔',h);
+}
+function importSave(){
+ var h='<div class="menu-note">把匯出的那串字整段貼進來。這會蓋掉現在的進度。</div>';
+ h+='<textarea id="inBox" placeholder="貼上存檔字串…" style="width:100%;height:160px;background:#0e0f11;color:#cbb98f;border:1px solid rgba(200,164,92,.3);font-size:11px;line-height:1.5;padding:8px;box-sizing:border-box"></textarea>';
+ h+='<div id="inErr" class="tip" style="margin-top:8px;color:#d5796c"></div>';
+ h+='<div style="margin-top:10px"><button class="tool" onclick="doImport()" style="width:100%;padding:12px 14px">確認匯入</button></div>';
+ openModal('匯 入 存 檔',h);
+}
+function doImport(){
+ var box=$('inBox');if(!box)return;
+ var txt=(box.value||'').replace(/\s+/g,'');
+ if(!txt){$('inErr').textContent='沒有內容。';return;}
+ var obj=null;
+ try{obj=JSON.parse(decodeURIComponent(escape(atob(txt))));}catch(e){try{obj=JSON.parse(box.value);}catch(e2){obj=null;}}
+ if(!obj||!obj.scene||!SCENES[obj.scene]){$('inErr').textContent='這串字不像存檔，或版本不對。';return;}
+ obj.fav=obj.fav||{};CHARS_ORDER.forEach(function(k){if(typeof obj.fav[k]!=='number')obj.fav[k]=0;});
+ obj.items=obj.items||{};obj.skills=obj.skills||{};obj.counter=obj.counter||{knock:0};
+ obj.flags=obj.flags||{};obj.visited=obj.visited||{};obj.cd=obj.cd||{};obj.log=obj.log||[];
+ S=obj;view='game';save();closeModal();
+ say(S,'【匯入】已接上第 '+S.day+' 日 · '+(SCENES[S.scene]?SCENES[S.scene].name:'')+'。');
+ draw();
+}
+
+/* 選單補兩項 */
+var _showMenu0=showMenu;
+showMenu=function(){
+ _showMenu0();
+ var mb=$('modalBody');if(!mb)return;
+ var extra=document.createElement('div');
+ extra.className='menu-list';
+ extra.innerHTML='<button class="tool" onclick="exportSave()">匯出存檔<small>把整段江湖變成一串字，可抄走</small></button>'
+  +'<button class="tool" onclick="importSave()">匯入存檔<small>貼回那串字，接上舊進度</small></button>';
+ mb.appendChild(extra);
+};
+
 /* ---- 清理稀疏動作陣列（早前補丁遺留的洞） ---- */
 (function(){
  for(var sid in SCENES){
@@ -4098,6 +4170,7 @@ function restartGame(){
   draw();
  }else{renderCreate();}
 })();
+
 
 
 
