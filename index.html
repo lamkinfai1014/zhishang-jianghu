@@ -317,6 +317,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -1029,6 +1030,96 @@ var HELP2={
  xue:{say:['她數了兩包藥粉：「辟毒。進紙淵前含一包在舌下。」','「別跟人說是我給的。」'],
   fn:function(s){s.items['辟毒散']=(s.items['辟毒散']||0)+2;s.attrs.nei+=1;},gain:'得【辟毒散】×2、內力+1'}
 };
+/* ===== v29 · 心願：她要的那件事，得你自己動手 ===== */
+/* 規則：每位列傳女性的心願要用銀、時辰、體力或人脈去換，不准白拿；完成才開她的私語 */
+var WISH={
+ shen:{label:'替她把帳房第三格的鹽帳抄一頁',pay:10,t:1,sta:3,
+  s1:'帳房的小廝收了錢，把燈挪開半寸。你抄到第三次，才看清那個數目被人改過。',
+  s2:'抄本交到她手上，她對著燈看了很久。「我夫君的字，比這個好看。」',
+  pot:14,fav:10,clue:'沈家莊 · 改過的鹽帳'},
+ su:{label:'替她試一次新配的藥',pay:0,t:1,sta:7,
+  s1:'藥下去，先麻舌根，再白眼前。你扶著牆，聽見她在旁邊數。',
+  s2:'數到七十四，她停了。「這一次，有人替我。」',
+  pot:16,fav:12,clue:'毒師谷 · 第七十四次試藥'},
+ liu:{label:'陪她在雪崖上守一夜劍',pay:0,t:3,sta:4,
+  s1:'雪落了一夜，你們誰都沒說話。劍插在雪裡，像一根沒人要的旗。',
+  s2:'天亮時她把劍拔出來，刃上結了一層薄冰。「山上這一夜，沒有人上來。」',
+  pot:14,fav:10,clue:'玄天劍宗 · 雪崖舊刻'},
+ bai:{label:'替她還聽雨樓一筆舊帳',pay:18,t:1,sta:0,
+  s1:'櫃上那人數完銀子，把欠條推過來。她伸手，把紙角捏住。',
+  s2:'紙燒到一半，她鬆了手。「聽雨樓的債，從來沒人替我還過。」',
+  pot:12,fav:14,clue:'聽雨樓 · 燒掉的欠條'},
+ luo:{label:'替她把那隻斷翅的雀養活',pay:0,t:3,sta:1,
+  s1:'雀兒不肯吃，你就一點一點往牠嘴邊送。第三日，牠自己啄了。',
+  s2:'放飛那日，她站在門口看了很久。「牠記得路，是嗎？」',
+  pot:10,fav:10,mood:12,clue:'金陵城郊 · 斷翅的雀'},
+ han:{label:'替她押一趟沒人接的鏢',pay:0,t:2,sta:6,dark:1,
+  s1:'路上果然有人跟。你沒回頭，只把車趕快了半拍。',
+  s2:'貨交了，她把鏢旗收起來。「這一趟，我欠你。」',
+  pot:14,fav:12,clue:'威遠鏢局 · 沒人接的貨單'},
+ wen:{label:'替她看一夜灶火',pay:0,t:3,sta:3,
+  s1:'火要小，不能滅。你添了七次柴，天亮時眼底都是灰。',
+  s2:'她端來一碗麵，自己先吃了半碗。「我嚐出味了。是柴火的味。」',
+  pot:10,fav:12,mood:10,clue:'醉仙樓 · 一夜灶火'},
+ qin:{label:'替她查一筆帳上沒有的銀',pay:12,t:1,sta:0,
+  s1:'帳房底冊裡，那一筆寫在頁邊，沒有戶名，只有一個日子。',
+  s2:'她把紙對著燈照。「三千兩，買的不是賭，是一個人的名字。」',
+  pot:14,fav:12,clue:'千金塢 · 帳外的三千兩'},
+ wan:{label:'替她把三號房的舊灰掃出來',pay:0,t:2,sta:2,
+  s1:'灰掃到最後，掃出一枚沒燒完的鈕扣，銅的，還算亮。',
+  s2:'她把它放在掌心，很久。「這是他那件衣裳上的。」',
+  pot:12,fav:12,clue:'歸鴻客棧 · 灰裡的鈕扣'},
+ lu:{label:'替她去城外驗一具無名屍',pay:0,t:2,sta:4,dark:1,
+  s1:'死者指甲裡有藍色的粉。你把這件事記下，回來時天已經黑了。',
+  s2:'她寫驗狀，手很穩。「這具，我終於寫得下去了。」',
+  pot:16,fav:12,clue:'濟安堂 · 指甲裡的藍粉'},
+ jiang:{label:'替她遞一封進京的信',pay:8,t:2,sta:2,
+  s1:'信要繞三道手。你把第一道交出去，那人問：誰寫的。你沒答。',
+  s2:'回來時她把手浸在池裡。「十年了，我終於寫了一次。」',
+  pot:12,fav:14,clue:'湯山別院 · 遞進京的信'},
+ gu:{label:'替她把那孩子的名字從名冊上抹掉',pay:6,t:2,sta:0,dark:1,
+  s1:'名冊在學政的櫃裡。六兩換來一盞燈，和一頁紙的時間。',
+  s2:'她接過筆，把那一行塗成一團黑。「從今日起，他不在名冊上了。」',
+  pot:14,fav:12,clue:'青梧書塾 · 塗黑的名冊'},
+ tang:{label:'替她把那幅《九州圖》拆了重繡',pay:5,t:3,sta:3,
+  s1:'拆線比繡線難。一針錯了，整幅就散。拆到第三日，她才肯動手。',
+  s2:'重繡的那條路，她改成了直的。「路該是直的。」',
+  pot:12,fav:12,clue:'柔記繡坊 · 改了的路'},
+ shi:{label:'替她跟那條不點燈的船走一趟',pay:0,t:2,sta:5,dark:2,
+  s1:'船在江心停了半個時辰。你趴在貨堆後面，聽見有人往下搬箱子，很輕。',
+  s2:'回來時她只說一句：「那船底艙，裝的是紙。」',
+  pot:14,fav:12,clue:'鹽幫 · 不點燈的船'},
+ xue:{label:'替她燒掉那半張方子',pay:0,t:1,sta:1,
+  s1:'火盆是舊的，邊上結了一層藥垢。紙放下去，先捲，再黑。',
+  s2:'她一直看到最後一點火星。「燒了，那人就真的死了。」',
+  pot:12,fav:14,clue:'紅藥堂 · 燒掉的方子'}
+};
+/* 規則：代價寫在按鈕上，玩家點之前就知道要付什麼 */
+function wishCost(w){
+ var p=[];if(w.pay)p.push(w.pay+'兩');if(w.t)p.push(w.t+'時');if(w.sta)p.push('體'+w.sta);
+ return p.length?'（'+p.join('·')+'）':'';
+}
+function dWishDo(s,k){
+ var w=WISH[k],ch=k?CHARS[k]:null;if(!w||!ch)return;
+ dEnsure(s);
+ if(s.flags['wish_'+k]){say(s,'這件事你們已經做過了。');return;}
+ if(s.dark.t<=0){say(s,'【時候】今日沒時間。');return;}
+ if(w.pay&&s.silver<w.pay){say(s,'你把錢袋翻了兩遍，不夠'+w.pay+'兩。'+ch.name+'看著你，沒說話。');return;}
+ if(w.sta&&s.sta<=w.sta+1){say(s,'你身上這點力氣，做不完這件事。');return;}
+ if(w.pay){s.silver-=w.pay;}
+ s.dark.t=Math.max(0,s.dark.t-(w.t||0));
+ if(w.sta)s.sta=Math.max(1,s.sta-w.sta);
+ if(w.dark)dTide(s,w.dark,'這件事有人看見。');
+ chGain(s,k,w.fav||10);
+ s.pot+=(w.pot||10);
+ if(w.mood)moodTo(s,w.mood);
+ if(w.clue)clueAdd(s,'人物',w.clue);
+ s.flags['wish_'+k]=1;
+ cdUse(s,'wish_'+k);
+ say(s,w.s1);say(s,w.s2);
+ say(s,'（這件事她記住了。往後再與她說話，她會提起來。）');
+ gain(s,'心願了結 · 好感 +'+(w.fav||10)+'、潛能 +'+(w.pot||10)+(w.clue?'、人物線索一條':''));
+}
 function romanceActs(k){
  var ch=CHARS[k],out=[];
  out.push({label:'與'+ch.name+'閒談幾句',cost:1,
@@ -4514,6 +4605,18 @@ function renderTalk(){
  var box=$('choices');
  var d=DLG_DATA[S.talk.k],node=d[S.talk.n];
  if(!node||!node.ch){
+  /* v29 規則：她心願了結，交談的收尾會多一句只屬於這條線的話 */
+  if(S.flags['wish_'+S.talk.k]&&!S.flags['wishsay_'+S.talk.k]&&WISH[S.talk.k]){
+   box.innerHTML='<button class="choice dlg" data-wish="1"><span class="txt">（她那件事，你還記得）</span></button>'
+    +'<button class="choice dlg quiet" onclick="dlgEnd()"><span class="txt">（不說了）</span></button>';
+   var wb=box.querySelector('[data-wish]');
+   if(wb)wb.onclick=function(){
+    var kk=S.talk.k;S.flags['wishsay_'+kk]=1;
+    say(S,WISH[kk].s2);say(S,'她沒接話，只是把手邊的東西挪了挪，給你騰出半張桌面。');
+    dlgEnd();
+   };
+   return;
+  }
   box.innerHTML='<button class="choice" onclick="dlgEnd()"><span class="txt">（點了點頭，不再問）</span><span class="cost">結束</span></button>';
   return;
  }
@@ -5081,6 +5184,57 @@ function dHireNpc(s,n){
  else gain(s,'人物線索 +1、潛能 +6（銀 12 兩）');
 }
 
+/* ===== v29 · 心願按鈕接進各人所在的場景 ===== */
+(function(){
+ Object.keys(WISH).forEach(function(k){
+  var sid=DLG_SCENE[k],sc=sid?SCENES[sid]:null;
+  if(!sc||!sc.actions)return;
+  for(var i=0;i<sc.actions.length;i++){
+   if(sc.actions[i]&&sc.actions[i]._dlg===k){
+    var w=WISH[k];
+    /* 規則：同一件事一生只做一次；她要先認得你，好感不夠她不開口 */
+    sc.actions.splice(i+1,0,{label:w.label+wishCost(w),cost:1,cat:'人',
+     hide:function(s){var kk=k;return !s.flags['met_'+kk]||(s.fav[kk]||0)<45||!!s.flags['wish_'+kk];},
+     run:function(s){dWishDo(s,k);}});
+    return;
+   }
+  }
+ });
+})();
+
+/* ===== v29 · 同行的人在場，換到新地方會多看一眼 ===== */
+var COMP_SAY={
+ '金陵':'"城裡的路是棋盤。走錯一條，要繞三條才回得來。"',
+ '秦淮':'"這一段水太靜。靜得不像有人住。"',
+ '城南':'"城南的人睡得早。早睡的人，夜裡不做夢。"',
+ '郊野':'"野地的風比城裡直。你聽，它不繞彎。"',
+ '京畿':'"到了京畿，話要短。長一句，會被人記住。"',
+ '京畿·遼東':'"邊牆以內是家，以外是生意。"',
+ '山東·山西':'"這邊的土是黃的，人是硬的。"',
+ '陝甘·河南':'"這條路上的人，走路都低著頭。低頭的人，心裡有事。"',
+ '江南東':'"水鄉的路都沿著河。河走到哪，人就跟到哪。"',
+ '湖廣·江西':'"這地方的米比人多。米多了，人就不值錢。"',
+ '嶺南':'"這裡的熱是從地裡上來的。站久了，鞋底會軟。"',
+ '閩海':'"海邊的人拜媽祖。拜完了，還是要出海。"',
+ '巴蜀':'"這裡的路是往上走的。走著走著，就看不見來路了。"',
+ '滇黔':'"馬幫的鈴聲在山裡傳得遠。聽見了，就有人來。"',
+ '河西':'"過了這條河，風裡就有沙。"',
+ '北境':'"雪落下來，甚麼聲音都會被吸掉。"',
+ '南荒':'"山裡的話聽不懂也沒關係。看他們的手，比聽話準。"'
+};
+var _goto29=gotoScene;
+gotoScene=function(s,id){
+ _goto29(s,id);
+ /* 規則：同行者每到一處新地方只說一次，不重播 */
+ try{
+  if(s.comp&&CHARS[s.comp]&&!s.flags['csay_'+id]){
+   var rg=(MAPNODES[id]||{}).region||'';
+   var ln=COMP_SAY[rg];
+   if(ln){s.flags['csay_'+id]=1;say(s,CHARS[s.comp].name+'走在你半步之後，看了一眼四周。'+ln);}
+  }
+ }catch(e){}
+};
+
 /* ---- 清理稀疏動作陣列（早前補丁遺留的洞） ---- */
 (function(){
  for(var sid in SCENES){
@@ -5226,6 +5380,7 @@ function restartGame(){
   draw();
  }else{renderCreate();}
 })();
+
 
 
 
