@@ -320,6 +320,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -5205,6 +5206,70 @@ function dHireNpc(s,n){
  else gain(s,'人物線索 +1、潛能 +6（銀 12 兩）');
 }
 
+/* ===== v32 · 代筆：一管筆換幾兩碎銀，順帶一則玄階奇遇 ===== */
+var DAI_CFG={
+ market:{label:'在市口擺一張桌，替人寫一封家書',base:3,
+  tail:'寫到第三封，是個不識字的老婦。她說一句，你寫一句，寫到她兒子的名字，她停了很久。'},
+ post:{label:'替驛卒抄一封公文',base:4,
+  tail:'公文錯一處就要重抄。你抄到第二遍，才看清上面的名字都被人塗過。'},
+ temple:{label:'替香客抄一卷經',base:3,
+  tail:'香客跪在旁邊，看著你落筆。抄完，她把一點香灰抹在你的名字上。'},
+ bookshop:{label:'替書坊抄半冊殘卷',base:4,
+  tail:'殘卷缺了三頁。你按著前後的文氣補上，伙計看了半天，沒說補得對不對。'},
+ school:{label:'替蒙童抄一張字帖',base:3,
+  tail:'孩子們圍著看。你寫完最後一個字，有個小的伸手摸了摸，說這個字比先生的瘦。'}
+};
+function dDaiEnc(s){
+ s.flags.dai3=1;
+ say(s,'香客散了，還有個婦人站在廊下。她遞過來的不是信紙，是一疊往生咒。');
+ say(s,'「名字寫陳阿六。」她說，「他還沒死。只是不肯回來。」');
+ say(s,'你抄到第三張，她從袖裡摸出一枚銅錢，放在紙邊。「夠不夠？」');
+ s.pot+=12;s.fame+=2;
+ var got=codexNext(s,1);
+ if(got.length)say(s,'紙譜新錄：'+got.join('、')+'。');
+ s.dark.tr=Math.min(10,s.dark.tr+1);
+ clueAdd(s,'人物','寺裡 · 寫給活人的往生咒');
+ gain(s,'玄級奇遇 · 寫給活人的往生咒 —— 潛能 +12、聲望 +2、紙譜 +'+got.length);
+}
+function dDai(s,id){
+ var c=DAI_CFG[id];if(!c)return;
+ dEnsure(s);
+ if(s.dark.t<=0){say(s,'【時候】今日沒時間。');return;}
+ if(s.sta<=2){say(s,'手腕抬不起來。先歇一歇。');return;}
+ var dy=s.dark.day;
+ if(s.flags['dai_'+id+'_'+dy]){say(s,'今日這處的筆墨已經收了。');return;}
+ if(s.dark.daiDay!==dy){s.dark.daiDay=dy;s.dark.daiN=0;}
+ if((s.dark.daiN||0)>=3){say(s,'今日寫得太多了。再寫下去，字就要走形。');return;}
+ s.flags['dai_'+id+'_'+dy]=1;
+ s.dark.daiN=(s.dark.daiN||0)+1;
+ /* v32 規則：代筆的體力與時辰由動作本身（cost 2）扣，這裡不重複扣 */
+ /* 報酬按悟性與神識算，最多六兩：寫字換不了大錢 */
+ var pay=c.base+Math.min(2,Math.floor(((s.attrs.wu||0)+(s.attrs.shen||0))/4));
+ s.silver+=pay;
+ s.pot+=3;
+ s.dark.dai=(s.dark.dai||0)+1;
+ say(s,'你借了半張桌子，磨墨，寫。');
+ say(s,c.tail);
+ if((s.attrs.wu||0)>=6){clueAdd(s,'世事','市井 · 一封沒寄出的家書');say(s,'你多留了一張，把沒寫完的那半句抄了下來。');}
+ say(s,'收了'+pay+'兩。手腕發酸。');
+ gain(s,'銀 +'+pay+'、潛能 +3');
+ /* v32 規則：第三次代筆，寺裡那疊往生咒才會出現；一生一次 */
+ if(id==='temple'&&s.dark.dai>=3&&!s.flags.dai3)dDaiEnc(s);
+}
+(function(){
+ Object.keys(DAI_CFG).forEach(function(id){
+  var sc=SCENES[id];if(!sc||!sc.actions)return;
+  sc.actions.push({label:DAI_CFG[id].label,cost:2,cat:'常',
+   hide:function(s){
+    var dy=(s.dark&&s.dark.day)||1;
+    if(s.flags['dai_'+id+'_'+dy])return true;
+    if(s.dark&&s.dark.daiDay===dy&&(s.dark.daiN||0)>=3)return true;
+    return s.sta<=2||(s.dark&&s.dark.t<=0);
+   },
+   run:function(s){dDai(s,id);}});
+ });
+})();
+
 /* ===== v31 · 問她一件舊事：十五人各兩問，好感分層才問得出第二句 ===== */
 var ASKOLD={
  shen:[{q:'「你手上這道口子，怎麼來的？」',need:25,fav:5,pot:4,clue:'沈家莊 · 虎口的舊痕',
@@ -5597,6 +5662,7 @@ function restartGame(){
   draw();
  }else{renderCreate();}
 })();
+
 
 
 
