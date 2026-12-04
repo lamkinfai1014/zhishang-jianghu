@@ -217,6 +217,17 @@ body{display:flex;justify-content:center}
 .grp-h{display:flex;align-items:center;gap:9px;margin:13px 0 7px;font-size:10.5px;letter-spacing:.22em;color:#8c8473}
 .grp-h i{flex:1;height:1px;background:rgba(200,164,92,.16);font-style:normal}
 .scene-h em{display:block;margin-top:4px;font-size:10.5px;letter-spacing:.16em;color:#7e7666;font-style:normal}
+
+.talk{border-left:2px solid rgba(200,164,92,.45);padding:7px 0 7px 11px;margin:10px 0;background:linear-gradient(90deg,rgba(200,164,92,.05),transparent)}
+.talk b{display:block;font-size:11px;letter-spacing:.14em;color:#c8a45c;margin-bottom:4px;font-weight:600}
+.talk span{display:block;font-size:14.5px;line-height:1.85;color:#e2dbc9}
+.dlg-h{font-size:11px;letter-spacing:.14em;color:#8c8473;margin:4px 0 6px}
+.choice.dlg{font-size:14.5px}
+.choice.dlg.quiet{opacity:.72;border-style:dashed}
+
+.clue{font-size:14px;line-height:1.9;color:#cfd8c2;margin:0 0 12px;padding:8px 10px;
+  border:1px solid rgba(140,180,150,.32);background:linear-gradient(90deg,rgba(120,170,140,.10),rgba(120,170,140,.01))}
+.clue::before{content:'◆ 線索　';color:#8fb59a;font-size:12px;letter-spacing:.15em}
 </style>
 </head>
 <body>
@@ -264,6 +275,7 @@ body{display:flex;justify-content:center}
 </div>
 
 <script>
+
 
 
 
@@ -911,7 +923,7 @@ function blankState(){
   items:{},skills:{},fav:{shen:0,su:0,liu:0,bai:0,luo:0,han:0,wen:0,qin:0,wan:0,lu:0,jiang:0,gu:0,tang:0,shi:0,xue:0},
   mood:60,day:1,cd:{},romance:null,
   flags:{},counter:{knock:0},
-  scene:'miao',log:[],ended:null,visited:{}};
+  scene:'miao',log:[],ended:null,visited:{},talk:null};
 }
 
 function startGame(){
@@ -2150,6 +2162,9 @@ SCENES.final={
    '每一頁上寫著一個人的名字、生年、死因。你隨手抽出一頁，上面寫著：沈硯，死於斷腸散，凶手未錄。',
    '再往裡，是霍天雄、是阿蘿、是你自己的名字。你的那一頁，死因一欄是空的。',
    '顧寒山站在井底，腳下是一本攤開的書。書上只有一個字在動：武。'];
+  if(s.flags.hintCorpse)t.push('陸玉屏給你看過的那張驗狀，你背下來了：七竅無血，指甲泛青。斷腸散死不出這種乾淨。');
+  if(s.flags.hintFang)t.push('薛紅藥燒剩半角的方子上，有一味不該在斷腸散裡的藥：鎖心。');
+  if(s.flags.hintRoom)t.push('歸鴻客棧三號房，十九年前。血書背面那行小字，寫的正是這個房號。');
   if(s.flags.suJoin)t.push('蘇挽跟著你下來，藥囊在她腰上輕輕響。她小聲說：「這裡的苦味，比谷裡還重。」');
   if(s.fav.liu>=30)t.push('柳青鸞的劍先你一步落地。她背對著你，只說了一句：「劍宗三百年的不識時務，今天我來識。」');
   if(s.fav.bai>=25)t.push('白茯苓沒有下來。她只在井口留了一盞燈，燈下壓著一張紙條：活著上來，茶我請。');
@@ -3108,7 +3123,7 @@ function draw(){
  $('staBar').className=(S.sta<=12)?'bar low':'bar';
  $('cPot').textContent=S.pot;$('cFame').textContent=S.fame;$('cSilver').textContent=S.silver;
  $('cDay').textContent=S.day;$('cMood').textContent=Math.round(S.mood);
- var ob=objLine();
+ var ob=S.talk?{t:'交談中 · '+CHARS[S.talk.k].name,s:'她說一句，你答一句。話說完了，路才走得下去。'}:objLine();
  var ot=$('objT'),os=$('objS');
  if(ot)ot.textContent=ob.t;if(os)os.textContent=ob.s;
  renderStory();renderChoices();
@@ -3119,6 +3134,7 @@ function renderStory(){
  var arr=S.log.slice(-160);
  for(i=0;i<arr.length;i++){
   var e=arr[i];
+  if(e.cls==='talk'){h+='<div class="talk"><b>'+esc(e.who)+'</b><span>'+esc(e.text)+'</span></div>';continue;}
   if(e.cls==='scene')h+='<div class="scene-h">'+esc(e.text)+(e.vol?'<em>'+esc(e.vol)+'</em>':'')+'</div>';
   else h+='<div class="'+e.cls+'">'+esc(e.text)+'</div>';
  }
@@ -3158,6 +3174,7 @@ function actCat(a){
 }
 function renderChoices(){
  var box=$('choices');
+ if(S.talk&&DLG_DATA[S.talk.k]){renderTalk();return;}
  if(S.ended){
   box.innerHTML='<button class="choice" onclick="restartGame()"><span class="txt">重走一遍江湖</span><span class="cost">新的命格</span></button>';
   return;
@@ -4310,6 +4327,88 @@ function bindTalList(b){
   var q2=$('talQ');if(q2){q2.focus();q2.setSelectionRange&&q2.setSelectionRange(q2.value.length,q2.value.length);}};
 }
 
+/* ===== v23 · 互動模式：對話推進 ===== */
+var DLG_DATA = {"shen": {"n1": {"say": "「你昨夜睡得如何？」她沒看你，指節在桌面上敲了三下。", "ch": [{"t": "睡得不好，總聽見水聲。", "fx": "fav:3", "next": "n2a"}, {"t": "莊主呢？你看起來一夜沒睡。", "fx": "fav:4", "next": "n2b"}]}, "n2a": {"say": "「水聲。」她終於抬眼，「沈家莊地下有條暗河。三年了，我夜夜都聽見。」", "ch": [{"t": "暗河通向哪裡？", "fx": "fav:3", "next": "n3"}]}, "n2b": {"say": "敲桌的手停了。「我三年沒睡過整覺。你倒是第一個問的人。」", "ch": [{"t": "那今晚我替你守著。", "fx": "fav:5", "next": "n3"}]}, "n3": {"say": "「斷腸散不是江湖人用的東西。太乾淨，像帳房裡算出來的。」她把茶續滿，「我夫君死的那晚，帳上少了一筆鹽引。」", "ch": [{"t": "那筆帳，我替你去翻。", "fx": "fav:8;pot:8;flag:dlg_shen;flag:hintSalt;gain:【線索】沈家莊 · 失落的鹽引", "next": "end"}, {"t": "你早知道是誰，只是不敢寫下來。", "fx": "fav:6;pot:10;flag:dlg_shen;flag:hintSalt;gain:【線索】沈家莊 · 失落的鹽引", "next": "end"}]}, "end": {"say": "「鹽引我收著。要查，從帳查起，別從人查起。」她把杯推回來，杯底壓著半張紙角。"}}, "su": {"n1": {"say": "她把最苦的那碗推到你面前：「嘗。」說完，先把手縮進袖子裡。", "ch": [{"t": "端起來，一口喝完。", "fx": "fav:5", "next": "n2a"}, {"t": "你先喝一半。", "fx": "fav:3", "next": "n2b"}]}, "n2a": {"say": "她愣了半息，然後笑了——那是你第一次看見她笑。「苦吧？這一味我試了七十三次。」", "ch": [{"t": "七十三次，都是替誰試的？", "fx": "fav:4", "next": "n3"}]}, "n2b": {"say": "「我喝過七十三次了。」她把袖子往上推一寸，露出一道淡白的舊疤，「手臂上的，比碗裡的苦。」", "ch": [{"t": "把手放下來吧，我信你。", "fx": "fav:6", "next": "n3"}]}, "n3": {"say": "「谷裡的人叫我藥人。藥人不用名字，只要嘗不死就行。」她盯著碗底，「你能不能……記住我叫蘇挽？」", "ch": [{"t": "蘇挽。我記住了。", "fx": "fav:9;pot:6;flag:dlg_su", "next": "end"}, {"t": "我記住的不是名字，是你。", "fx": "fav:7;mood:6;flag:dlg_su", "next": "end"}]}, "end": {"say": "她低頭把兩隻碗疊在一起，動作很輕，像怕碰碎什麼。"}}, "liu": {"n1": {"say": "她收劍，在靴側蹭了兩下。「你的劍，為什麼這麼急？」", "ch": [{"t": "因為我怕慢一步就死。", "fx": "fav:3", "next": "n2a"}, {"t": "因為我沒學過怎麼慢。", "fx": "fav:4", "next": "n2b"}]}, "n2a": {"say": "「怕死的人劍快，但劍不長。」她把劍遞過來，「握一下，看它認不認你。」", "ch": [{"t": "握住劍柄，停了三息。", "fx": "pot:6;fav:4", "next": "n3"}]}, "n2b": {"say": "「劍宗三百年的東西，最慢。」她難得說長句，「慢到人都死光了，劍還在。」", "ch": [{"t": "那你為什麼還留在宗裡？", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「宗裡要我殺一個人。我不肯，他們就說我瘋了。」她看著你，「你說，不識時務是不是一種病？」", "ch": [{"t": "是。但這病我也有。", "fx": "fav:8;pot:8;flag:dlg_liu", "next": "end"}, {"t": "你只是還沒找到值得殺的人。", "fx": "fav:6;pot:10;flag:dlg_liu", "next": "end"}]}, "end": {"say": "她把劍收回鞘裡，聲音比平時短：「明天再來。我教你慢。」"}}, "bai": {"n1": {"say": "她把扇子合上——這是要說真話的意思。「你來的路上，有沒有人跟著你？」", "ch": [{"t": "沒有。我一路都在看。", "fx": "fav:3", "next": "n2a"}, {"t": "有。三天前，從渡口開始。", "fx": "fav:5", "next": "n2b"}]}, "n2a": {"say": "「那就是跟得好。」她替你把茶續滿，「跟得好的人，不會讓你發現。」", "ch": [{"t": "那你怎麼會知道？", "fx": "fav:3", "next": "n3"}]}, "n2b": {"say": "扇骨在她指間停了一下。「你比我以為的醒。跟著你那人的袖口，有清字堂的線。」", "ch": [{"t": "清字堂為什麼盯我？", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「因為你懷裡那半頁紙，寫的是他們燒掉的名字。」她把燈芯剪短一寸，「聽雨樓賣消息。這一條，我白送。」", "ch": [{"t": "這個人情我記下。", "fx": "fav:8;pot:8;flag:dlg_bai;flag:hintQingzi;gain:【線索】清字堂 · 被燒掉的名字", "next": "end"}, {"t": "你要什麼交換？", "fx": "fav:6;pot:8;mood:3;flag:dlg_bai;flag:hintQingzi;gain:【線索】清字堂 · 被燒掉的名字", "next": "end"}]}, "end": {"say": "她重新打開扇子，聲音回到待客的調子：「茶涼了。下次來，記得先問價。」"}}, "luo": {"n1": {"say": "她蹲在門檻上數螞蟻，數到一半抬頭：「你會不會走？」", "ch": [{"t": "會。但我會回來。", "fx": "fav:4", "next": "n2a"}, {"t": "不知道。", "fx": "fav:2", "next": "n2b"}]}, "n2a": {"say": "「大人們都這樣說。」她低頭繼續數，「數到十七的時候，他們就走了。」", "ch": [{"t": "那我數到二十再走。", "fx": "fav:5", "next": "n3"}]}, "n2b": {"say": "她「哦」了一聲，用手指把螞蟻那條路抹斷。「那你走的時候，別跟我說再見。」", "ch": [{"t": "好。我不說。", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「夫人夜裡不睡，我也陪著不睡。有一次，我看見有人從後門進來，鞋上沒有泥。」她壓低聲音，「那晚下著雨。」", "ch": [{"t": "那人身上還有什麼？", "fx": "fav:7;pot:8;flag:dlg_luo;flag:hintBackdoor", "next": "end"}, {"t": "這件事別再對別人說。", "fx": "fav:6;flag:dlg_luo", "next": "end"}]}, "end": {"say": "她伸出小指：「勾一下。勾過的人不會騙人。」"}}, "han": {"n1": {"say": "她替你包手，先咬斷布條。「走過幾趟鏢？」", "ch": [{"t": "一趟都沒有。", "fx": "fav:3", "next": "n2a"}, {"t": "走過，都是自己押自己。", "fx": "fav:5", "next": "n2b"}]}, "n2a": {"say": "「一趟都沒有還活到現在，算你命硬。」她把布條打緊，「命硬的都短命。」", "ch": [{"t": "那你就多教我兩手。", "fx": "fav:4", "next": "n3"}]}, "n2b": {"say": "她笑了一聲，很短。「自己押自己，最容易丟貨。」", "ch": [{"t": "丟過嗎？", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「鏢局這行，最怕的不是刀。」她聲音更低，「是僱主忽然說不必押了。貨沒了，人也沒了，帳上寫的卻是平安到達。」", "ch": [{"t": "你手上有這種單子？", "fx": "fav:7;pot:8;flag:dlg_han;flag:hintEscort", "next": "end"}, {"t": "那你还接？", "fx": "fav:5;flag:dlg_han", "next": "end"}]}, "end": {"say": "她把刀往桌上一放：「有事喊我。喊一聲就夠。」"}}, "wen": {"n1": {"say": "她一邊撥算盤一邊說：「今日的筍不新鮮，別點。」", "ch": [{"t": "那就點你覺得新鮮的。", "fx": "fav:4", "next": "n2a"}, {"t": "不新鮮的筍，你也照樣賣？", "fx": "fav:2", "next": "n2b"}]}, "n2a": {"say": "算盤停了。「你這人，不挑。」她轉身進灶，「坐著，我給你炒一盤。」", "ch": [{"t": "我幫你燒火。", "fx": "fav:5", "next": "n3"}]}, "n2b": {"say": "「賣。給趕路的人吃，他們吃不出來。」她沒抬頭，「我也吃不出來了。」", "ch": [{"t": "那你今天別賣，坐下來吃。", "fx": "fav:5", "next": "n3"}]}, "n3": {"say": "「這灶我燒了十四年。燒到後來，只知道火候，不知道味道。」她把一碟筍放到你面前，「你替我嘗嘗，還剩下什麼味。」", "ch": [{"t": "嚐一口：「有煙火味。」", "fx": "fav:8;mood:8;flag:dlg_wen", "next": "end"}, {"t": "「你自己也該坐下來吃一次。」", "fx": "fav:6;mood:6;flag:dlg_wen", "next": "end"}]}, "end": {"say": "她第一次在灶前坐下，把圍裙解了一半。"}}, "qin": {"n1": {"say": "骰子在指間轉。「你這種人，賭不起。」", "ch": [{"t": "我不賭。", "fx": "fav:3", "next": "n2a"}, {"t": "你怎麼知道我賭不起？", "fx": "fav:5", "next": "n2b"}]}, "n2a": {"say": "「不賭的人最難贏。」她把骰子按在桌上，「因為他沒有想要的東西。」", "ch": [{"t": "我想要的東西，不在桌上。", "fx": "pot:6;fav:4", "next": "n3"}]}, "n2b": {"say": "骰子停了。「賭得起的人，眼睛會亮。你眼裡沒有亮，只有算計。」", "ch": [{"t": "算計也算一種賭。", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「我這賭坊一天過三千兩。真正的贏家從來不坐桌邊。」她壓低聲音，「他們坐帳房，寫一張紙，讓所有人都輸。」", "ch": [{"t": "那張紙你見過？", "fx": "fav:7;pot:8;flag:dlg_qin;flag:hintLedger", "next": "end"}, {"t": "你想不想不賭了？", "fx": "fav:6;flag:dlg_qin", "next": "end"}]}, "end": {"say": "她把骰子推過來：「拿去。以後你擲，我認。」"}}, "wan": {"n1": {"say": "她把袖子挽了兩折，筆停在半空。「三號房乾淨。別在紙上寫自己的名字。」", "ch": [{"t": "為什麼？", "fx": "fav:4", "next": "n2a"}, {"t": "我已經寫過了。", "fx": "fav:6", "next": "n2b"}]}, "n2a": {"say": "「因為這城裡有人收紙。」她低頭記帳，「寫了名字的紙，會被送到不該去的地方。」", "ch": [{"t": "送去哪裡？", "fx": "fav:4", "next": "n3"}]}, "n2b": {"say": "筆尖在紙上停了很久。「那你最好現在就學著忘。忘不掉，就別再寫第二次。」", "ch": [{"t": "忘不掉。所以我來問你。", "fx": "fav:6", "next": "n3"}]}, "n3": {"say": "「十九年前，三號房住過一對夫妻。男的姓沈，女的懷著孩子。」她聲音很輕，「第二天早上，房裡只剩一張紙。」", "ch": [{"t": "那張紙上寫了什麼？", "fx": "fav:8;pot:8;flag:dlg_wan;flag:hintRoom;gain:【線索】歸鴻客棧 · 十九年前的三號房", "next": "end"}, {"t": "你為什麼記得這麼清楚？", "fx": "fav:6;pot:8;flag:dlg_wan;flag:hintRoom;gain:【線索】歸鴻客棧 · 十九年前的三號房", "next": "end"}]}, "end": {"say": "她把筆放下，第一次直視你：「客棧的規矩，住過的人不算數。可我記得住。」"}}, "lu": {"n1": {"say": "她翻過你的手腕看脈，什麼都沒說，先洗了三遍手。", "ch": [{"t": "我的脈有什麼不對？", "fx": "fav:4", "next": "n2a"}, {"t": "你洗手，比看病還久。", "fx": "fav:5", "next": "n2b"}]}, "n2a": {"say": "「不是不對，是太穩。」她擦乾手，「穩得不像一個剛從破廟裡爬出來的人。」", "ch": [{"t": "那我該慌一點？", "fx": "fav:3", "next": "n3"}]}, "n2b": {"say": "她停了一下。「病人身上的東西，我不想帶給下一個。」", "ch": [{"t": "你帶過嗎？", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「三年前我驗過一具屍，男，三十上下，死因寫斷腸散。」她聲音很平，「可我翻遍藥典，斷腸散沒有這麼乾淨的死法。」", "ch": [{"t": "那具屍後來怎麼處理？", "fx": "fav:8;pot:10;flag:dlg_lu;flag:hintCorpse;gain:【線索】濟安堂 · 驗狀上的四個字", "next": "end"}, {"t": "驗狀你留下了？", "fx": "fav:7;pot:10;flag:dlg_lu;flag:hintCorpse;gain:【線索】濟安堂 · 驗狀上的四個字", "next": "end"}]}, "end": {"say": "她從抽屜取出一張薄紙，只讓你看一眼：「記住上面的字，別記住我的臉。」"}}, "jiang": {"n1": {"say": "她用手背試了試水溫，抬眼看你：「怕不怕燙？」", "ch": [{"t": "不怕。", "fx": "fav:3", "next": "n2a"}, {"t": "怕。", "fx": "fav:5", "next": "n2b"}]}, "n2a": {"say": "她往池裡多加一勺冷水。「說不怕的人，通常是還沒被燙過。」", "ch": [{"t": "那你燙過？", "fx": "fav:4", "next": "n3"}]}, "n2b": {"say": "她笑了。「那就好。怕燙的人，會記得先試。」", "ch": [{"t": "你試了十年？", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「這座別院是先帝賜的。賜的時候附了一句話：住在這裡的人，不必再進京。」她看著水面，「我十年沒進京了。」", "ch": [{"t": "因為進京就回不來。", "fx": "fav:8;pot:8;flag:dlg_jiang", "next": "end"}, {"t": "因為你在等人來。", "fx": "fav:6;mood:6;flag:dlg_jiang", "next": "end"}]}, "end": {"say": "她遞給你一條乾巾：「水涼了就上來。別學我，一泡就是十年。」"}}, "gu": {"n1": {"say": "她把黑板讓了一半：「你認得幾個字？」", "ch": [{"t": "不多。", "fx": "fav:3", "next": "n2a"}, {"t": "夠寫自己的名字。", "fx": "fav:5", "next": "n2b"}]}, "n2a": {"say": "「不多就好辦。」她把粉筆遞過來，「認得太多的人，寫字時會想別人的看法。」", "ch": [{"t": "那我先寫哪個字？", "fx": "fav:4", "next": "n3"}]}, "n2b": {"say": "戒尺在桌角敲了一下。「寫名字是最難的一課。有人一輩子寫不好。」", "ch": [{"t": "你寫得好嗎？", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「我教過一個孩子，字寫得極好。後來他被送去一個不該去的地方，替人抄名單。」她聲音沉下去，「抄到最後，是他自己的名字。」", "ch": [{"t": "那孩子還活著嗎？", "fx": "fav:7;pot:8;flag:dlg_gu", "next": "end"}, {"t": "你還在等他回來？", "fx": "fav:6;mood:6;flag:dlg_gu", "next": "end"}]}, "end": {"say": "她把戒尺收進袖子：「明日來識字。不收束脩，只收人。」"}}, "tang": {"n1": {"say": "她低頭穿針，屏著氣，穿過去了才說：「站直一點，別縮肩。」", "ch": [{"t": "站直了。", "fx": "fav:4", "next": "n2a"}, {"t": "為什麼？", "fx": "fav:3", "next": "n2b"}]}, "n2a": {"say": "她抬眼打量了一下，「像個人了。縮肩的人，一輩子替別人擋風。」", "ch": [{"t": "擋風也不是壞事。", "fx": "fav:3", "next": "n3"}]}, "n2b": {"say": "「因為縮肩的人，布量不準。」她低頭繼續縫，「人也一樣。」", "ch": [{"t": "那我站直，你量。", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「我爹留下的招牌，我一個字不敢改。」針腳慢下來，「可去年有人來訂一幅《九州圖》，指定要繡一條不存在的路。我繡了。」", "ch": [{"t": "那條路通向哪裡？", "fx": "fav:8;pot:8;flag:dlg_tang;flag:hintMap;gain:【線索】柔記繡坊 · 圖上多出的山谷", "next": "end"}, {"t": "你為什麼肯繡？", "fx": "fav:6;pot:8;flag:dlg_tang;flag:hintMap;gain:【線索】柔記繡坊 · 圖上多出的山谷", "next": "end"}]}, "end": {"say": "她把線咬斷：「圖我留了底。你哪天要走那條路，先來找我。」"}}, "shi": {"n1": {"say": "她先喝了一口酒，才把葫蘆遞過來：「喝一口，海上冷。」", "ch": [{"t": "接過來喝。", "fx": "fav:5", "next": "n2a"}, {"t": "我不喝。", "fx": "fav:2", "next": "n2b"}]}, "n2a": {"say": "她笑了，笑得很大聲。「好。肯喝的人，才肯上船。」", "ch": [{"t": "那什麼時候上船？", "fx": "fav:4", "next": "n3"}]}, "n2b": {"say": "「不喝也得喝。」她把葫蘆按在你手裡，「鹽幫的規矩，上船前先暖胃。」", "ch": [{"t": "那我就喝一口。", "fx": "fav:4", "next": "n3"}]}, "n3": {"say": "「海上沒有官府。鹽船被劫，寫個『遭風』就結案。」她把葫蘆收回去，「去年我少了三條船，帳上全是遭風。可那幾天，海上沒風。」", "ch": [{"t": "帳是誰寫的？", "fx": "fav:8;pot:8;flag:dlg_shi;flag:hintSaltShip;gain:【線索】鹽幫 · 三條遭風的船", "next": "end"}, {"t": "你查下去了嗎？", "fx": "fav:6;pot:8;flag:dlg_shi;flag:hintSaltShip;gain:【線索】鹽幫 · 三條遭風的船", "next": "end"}]}, "end": {"say": "她把葫蘆往腰上一掛：「要上船，跟我說一聲。別自己跑。」"}}, "xue": {"n1": {"say": "她稱藥時屏著氣，秤桿平了才說：「有病說病，沒病別站著。」", "ch": [{"t": "我沒病，我來問一味藥。", "fx": "fav:5", "next": "n2a"}, {"t": "我有病，心裡的。", "fx": "fav:3", "next": "n2b"}]}, "n2a": {"say": "秤盤按住不動。「問藥的比買藥的難纏。你問哪一味？」", "ch": [{"t": "斷腸散。", "fx": "pot:6;fav:3", "next": "n3"}]}, "n2b": {"say": "她抬眼看了看你，把秤放下。「心病我不治。但我可以聽。」", "ch": [{"t": "那你就聽。斷腸散是怎麼回事？", "fx": "fav:5", "next": "n3"}]}, "n3": {"say": "「斷腸散，我這裡不賣。三年前有人拿方子來，要我配。方子上多了一味不該有的東西。」她把秤盤按住，「我沒配。那人第二天就死了。」", "ch": [{"t": "那方子還在？", "fx": "fav:8;pot:10;flag:dlg_xue;flag:hintFang;gain:【線索】紅藥堂 · 多出的一味藥", "next": "end"}, {"t": "死的是誰？", "fx": "fav:7;pot:10;flag:dlg_xue;flag:hintFang;gain:【線索】紅藥堂 · 多出的一味藥", "next": "end"}]}, "end": {"say": "她從藥屜底抽出一張紙，燒掉一角才遞給你：「只剩這些。」"}}};
+var DLG_SCENE = {"shen": "shen", "su": "guru", "liu": "sword", "bai": "teahouse", "luo": "suburb", "han": "escort", "wen": "tavern", "qin": "casino", "wan": "inn", "lu": "clinic", "jiang": "bath", "gu": "school", "tang": "market2", "shi": "shore", "xue": "drug"};
+var DLG_AGAIN = {say:'她看了你一眼，沒有再說。有些話，只說一次。'};
+
+function dlgFx(str){
+ if(!str||!S||!S.talk)return;
+ var ps=str.split(';');
+ for(var i=0;i<ps.length;i++){
+  var p=ps[i];if(!p)continue;
+  var c=p.indexOf(':');if(c<0)continue;
+  var k=p.slice(0,c),v=p.slice(c+1);
+  if(k==='fav')chGain(S,S.talk.k,parseInt(v,10)||0);
+  else if(k==='mood')moodTo(S,parseInt(v,10)||0);
+  else if(k==='pot')S.pot+=(parseInt(v,10)||0);
+  else if(k==='fame')S.fame+=(parseInt(v,10)||0);
+  else if(k==='silver')S.silver+=(parseInt(v,10)||0);
+  else if(k==='flag')S.flags[v]=1;
+  else if(k==='gain'){if(v.indexOf('【線索】')===0)S.log.push({cls:'clue',text:v.slice(4)});else gain(S,v);}
+ }
+}
+function startDialog(k){
+ var d=DLG_DATA[k];
+ if(!d||!CHARS[k])return;
+ var first=S.flags['dlg_'+k]?'again':'n1';
+ S.talk={k:k,n:first};
+ dlgEnter(d[first]||DLG_AGAIN);
+ save();draw();
+}
+function dlgEnter(node){
+ if(!node)return;
+ if(node.say)S.log.push({cls:'talk',who:CHARS[S.talk.k].name,text:node.say});
+ if(node.fx)dlgFx(node.fx);
+}
+function dlgChoose(i){
+ if(!S||!S.talk)return;
+ var d=DLG_DATA[S.talk.k],node=d[S.talk.n];
+ if(!node||!node.ch)return;
+ var ch=node.ch[i];if(!ch)return;
+ if(ch.fx)dlgFx(ch.fx);
+ if(ch.next&&d[ch.next]){S.talk.n=ch.next;dlgEnter(d[ch.next]);save();draw();}
+ else{dlgEnd();}
+}
+function dlgEnd(){
+ if(!S||!S.talk)return;
+ var k=S.talk.k;
+ S.flags['dlg_'+k]=1;
+ S.log.push({cls:'sys',text:'【交談結束】'+CHARS[k].name+'把話收回去，重新做手裡的事。'});
+ S.talk=null;
+ save();draw();
+}
+function renderTalk(){
+ var box=$('choices');
+ var d=DLG_DATA[S.talk.k],node=d[S.talk.n];
+ var c=CHARS[S.talk.k];
+ if(!node||!node.ch){
+  box.innerHTML='<button class="choice" onclick="dlgEnd()"><span class="txt">（點了點頭，不再問）</span><span class="cost">結束</span></button>';
+  return;
+ }
+ var h='<div class="dlg-h">與 '+esc(c.name)+' 交談　·　'+esc(c.title)+'</div>';
+ for(var i=0;i<node.ch.length;i++){
+  h+='<button class="choice dlg" data-dlg="'+i+'"><span class="txt">'+esc(node.ch[i].t)+'</span></button>';
+ }
+ h+='<button class="choice dlg quiet" onclick="dlgEnd()"><span class="txt">（不說了）</span></button>';
+ box.innerHTML=h;
+ var bs=box.querySelectorAll('[data-dlg]');
+ for(var j=0;j<bs.length;j++){
+  bs[j].onclick=function(){dlgChoose(parseInt(this.getAttribute('data-dlg'),10));};
+ }
+}
+
+(function(){
+ Object.keys(DLG_SCENE).forEach(function(k){
+  var sid=DLG_SCENE[k],sc=SCENES[sid];
+  if(!sc||!CHARS[k])return;
+  for(var ai=0;ai<sc.actions.length;ai++){if(sc.actions[ai]&&sc.actions[ai]._dlg===k)return;}
+  sc.actions.unshift({label:'與'+CHARS[k].name+'深談一次',cost:1,cat:'人',_dlg:k,
+   hide:function(s){return !!s.talk;},
+   run:function(s){startDialog(k);}});
+ });
+})();
+
 /* ---- 清理稀疏動作陣列（早前補丁遺留的洞） ---- */
 (function(){
  for(var sid in SCENES){
@@ -4434,6 +4533,7 @@ function restartGame(){
   draw();
  }else{renderCreate();}
 })();
+
 
 
 
