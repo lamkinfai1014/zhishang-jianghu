@@ -199,6 +199,17 @@ body{display:flex;justify-content:center}
 .btn-continue{display:block;width:100%;margin:0 0 18px;padding:14px 16px;background:linear-gradient(180deg,#26241c,#1a1913);border:1px solid rgba(200,164,92,.5);color:#e0cf9f;font-family:inherit;font-size:14px;letter-spacing:.08em;cursor:pointer;text-align:left}
 .btn-continue b{color:#e6b458}
 .btn-continue small{display:block;margin-top:4px;font-size:11.5px;color:#8c8473;letter-spacing:.02em}
+
+.tal-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:12px}
+.tal-chip{padding:4px 10px;border:1px solid rgba(200,164,92,.28);cursor:pointer;border-radius:2px;line-height:1.4}
+.tal-chip.on{background:rgba(200,164,92,.18)}
+.tal-input{width:100%;padding:8px;background:#0e0f11;color:#cbb98f;border:1px solid rgba(200,164,92,.3);font-size:12px;margin:4px 0 6px;box-sizing:border-box}
+.tal-row{display:flex;justify-content:space-between;gap:10px;padding:7px 8px;border-bottom:1px solid rgba(200,164,92,.1);cursor:pointer;font-size:12px}
+.tal-row .n{color:#dcc9a0;white-space:nowrap}
+.tal-row .e{color:#8e8574;text-align:right}
+.tal-row:hover,.tal-row.sel{background:rgba(200,164,92,.1)}
+.tal-n{opacity:.6;margin-left:8px;font-size:11px}
+.tal-hint{opacity:.55;font-size:11px}
 </style>
 </head>
 <body>
@@ -3032,15 +3043,10 @@ function renderCreate(){
  });
 
  if(pick.origin){
-  html+='<div class="step-t">其 二 · 選 命 格</div>';
+  html+='<div class="step-t">其 二 · 選 天 賦</div>';
   if(!pick.cheat){
-   html+='<div class="cards">';
-   DESTINIES.forEach(function(d){
-    html+='<div class="card '+(pick.destiny===d.id?'sel':'')+'" data-destiny="'+d.id+'">';
-    html+='<div class="nm">'+d.name+'<span class="lv" style="color:'+LVCOLOR[d.lv]+'">'+d.lv+'級</span></div>';
-    html+='<div class="ds">'+d.ds+'</div><div class="ef">'+d.ef+'</div></div>';
-   });
-   html+='</div><div class="giveup" data-giveup="1">— 一個都不要 —</div>';
+   html+=talPanelHtml();
+   html+='<div class="giveup" data-giveup="1">— 一個都不要 —</div>';
   }else{
    html+='<div class="reveal"><div class="nm">逆 天 改 命</div>';
    html+='<div class="ds">你放棄了所有命格。抽屜底下的那張紙，慢慢浮出四個字。<br><br>'+
@@ -3048,7 +3054,7 @@ function renderCreate(){
     '<span style="color:#d5796c">代價：初始五維全部歸零，體力 40。你以一個將死之人的身體，換了一雙看穿江湖的眼睛。</span></div></div>';
   }
   html+='<button class="btn-main" id="btnStart" '+(pick.destiny?'':'disabled')+'>入 江 湖</button>';
-  html+='<div class="hint">'+(pick.destiny?'':'請先選一個命格，或選擇「一個都不要」。')+
+  html+='<div class="hint">'+(pick.destiny?'':'請先定下一條天賦（可再抽 6 次，或翻全部清單自選），或選擇「一個都不要」。')+
    '<br>進入江湖後，可在上方「人物」面板用潛能提升五維（每 +1 需 10 點）。<br>地圖可尋路；客棧睡覺推進一日並回滿體力；酒樓、溫泉、畫舫可養心情。<br>十五位列傳女子各有心事，好感夠了才能相約、表明心意。<br>進度自動存於本機，可隨時重開。</div>';
  }
  c.innerHTML=html;
@@ -3058,6 +3064,14 @@ function renderCreate(){
  for(i=0;i<oc.length;i++){oc[i].onclick=function(){pick.origin=this.getAttribute('data-origin');renderCreate();};}
  var dc=c.querySelectorAll('[data-destiny]');
  for(i=0;i<dc.length;i++){dc[i].onclick=function(){pick.destiny=this.getAttribute('data-destiny');pick.cheat=false;renderCreate();};}
+ var t1=c.querySelectorAll('[data-tal]');
+ for(i=0;i<t1.length;i++){t1[i].onclick=function(){pick.destiny=this.getAttribute('data-tal');pick.cheat=false;renderCreate();};}
+ var t2=c.querySelector('[data-talroll]');
+ if(t2)t2.onclick=function(){if(pick.talRolls>0){pick.talRolls--;pick.talCand=talDraw(3);renderCreate();}};
+ var t3=c.querySelectorAll('[data-taltier]');
+ for(i=0;i<t3.length;i++){t3[i].onclick=function(){if(pick.talRolls>0){pick.talRolls--;pick.talCand=talDraw(3,this.getAttribute('data-taltier'));renderCreate();}};}
+ var t4=c.querySelector('[data-tallist]');
+ if(t4)t4.onclick=showTalList;
  var g=c.querySelector('[data-giveup]');
  if(g)g.onclick=function(){pick.cheat=true;pick.destiny='cheat';renderCreate();};
  var lo=c.querySelector('[data-lore]');
@@ -4045,6 +4059,184 @@ showMenu=function(){
   +'<button class="tool" onclick="importSave()">匯入存檔<small>貼回那串字，接上舊進度</small></button>';
  mb.appendChild(extra);
 };
+
+/* ===== v21 · 天賦一千二百 · 天地玄黃 ===== */
+var TAL_TIER={
+ 天:{w:0.6,base:8,sta:10,silver:120,mood:24,fame:20},
+ 地:{w:4.4,base:4,sta:5,silver:40,mood:16,fame:0},
+ 玄:{w:20,base:2,sta:3,silver:12,mood:10,fame:0},
+ 黃:{w:75,base:1,sta:2,silver:5,mood:6,fame:0}
+};
+var TAL_ATTR={li:'力量',gu:'根骨',shen:'身法',nei:'內力',wu:'悟性'};
+var TAL_TAIL={天:'這種東西不該長在人身上。',地:'放在一州之地，也算拿得出手。',
+ 玄:'江湖上肯下這份功夫的人不多。',黃:'這點本事換不來富貴，但換得來一頓飯。'};
+var TAL_H=[['拳腳','li'],['棍棒','li'],['刀法','li'],['力氣','li'],['手勁','li'],['弓馬','li'],['馬術','shen'],['腳程','shen'],['水性','nei'],['筋骨','gu'],['膽氣','gu'],['耐性','gu'],['酒量','gu'],['記性','wu'],['眼力','wu'],['耳力','wu'],['算盤','wu'],['針線','wu'],['廚藝','wu'],['藥性','wu'],['口才','wu'],['人緣','wu'],['膽識','gu'],['面相','wu']];
+var TAL_X=[['內息','nei'],['劍意','li'],['刀勢','li'],['掌力','li'],['指法','li'],['輕功','shen'],['聽風','shen'],['辨毒','wu'],['觀相','wu'],['醫理','wu'],['機關','wu'],['棋藝','wu'],['書法','wu'],['丹青','wu'],['琴藝','wu'],['醫術','wu'],['相馬','wu'],['卜筮','wu']];
+var TAL_D=[['劍氣','li'],['刀罡','li'],['掌風','li'],['內勁','nei'],['真氣','nei'],['身法','shen'],['指勁','li'],['目力','wu'],['耳識','wu'],['醫道','wu'],['陣法','wu'],['丹術','wu']];
+var TAL_T=[['萬法歸一','wu'],['金剛不壞','gu'],['氣運之子','wu'],['無字天書','wu'],['心如明鏡','wu'],['百脈俱通','nei'],['龍象之力','li'],['踏雪無痕','shen'],['一葦渡江','shen'],['天聽','wu'],['洞若觀火','wu'],['未卜先知','wu'],['氣吞山河','li'],['淬體成鋼','gu'],['劍心通明','li'],['筆落驚風','wu'],['算無遺策','wu'],['逢凶化吉','wu'],['萬人敵','li'],['藏鋒','li'],['不動如山','gu'],['逆流','nei'],['照影','shen'],['歸元','nei']];
+var TAL_HW=['粗通','略懂','尚可','不弱','不俗','過人','出眾','嫻熟','精熟','了得','略具','小成','不差','頗佳','堪用','勉強','拿手','穩當','利落','可觀','過硬','純正','出挑','精進','扎實','精到','老到','熟稔','順手','見長'];
+var TAL_XW=['初成','小成','漸熟','圓熟','純熟','精深','通透','不凡','過人','近道','有法','入微','精妙','老練','沉穩','凌厲','綿密','清越','渾厚','可觀'];
+var TAL_DW=['凌厲','雄渾','精純','深厚','莫測','無雙','驚人','絕倫'];
+var TAL_TDS={'萬法歸一':'你看過的東西會自己排成一條線。刀、字、人的心思，最後都通向同一個地方。','金剛不壞':'你受過的傷，好像都癒合在別的地方。骨頭裡多了一層不屬於人的東西。','氣運之子':'你走在路上，壞事總慢半步。有人說這是命，你不確定，但每次都是。','無字天書':'你翻得開一本別人翻不開的書。書上沒有字，你卻讀得懂。','心如明鏡':'別人臉上一閃而過的那點心思，你看得比他自己清楚。','百脈俱通':'你身上的脈，像早就被人打通了一遍。內息走得很順，順得不像新手。','龍象之力':'你抬起一頭牛的時候，自己也嚇了一跳。','踏雪無痕':'你在薄雪上走過，回頭看，只有一行很淺的印子。','一葦渡江':'你踩著一根木頭過了河。到對岸時，木頭還沒沉。','天聽':'三里之外有人壓著嗓子說話，你聽得見那口氣裡有刀。','洞若觀火':'事情還沒發生，你就知道它會怎麼壞。知道得太多，也是一種病。','未卜先知':'你夢見的事，後來都發生了。只是夢裡從不說時間。','氣吞山河':'你站在城樓上，覺得這座城不夠大。','淬體成鋼':'冷水、熱水、刀背、棍子，你都被招呼過。你現在像一件打好的鐵。','劍心通明':'你摸到劍的那天，劍先響了一聲。','筆落驚風':'你寫下的字，別人看了會退一步。','算無遺策':'你算過的事，很少有錯。錯的那一次，你記了很多年。','逢凶化吉':'刀落到你身上之前，總會先偏一寸。','萬人敵':'人多的時候你不怕，人少的時候你才怕。','藏鋒':'你身上的鋒芒收得很乾淨，連你自己都快忘了。','不動如山':'你站著不動，別人就不敢先動。','逆流':'水往低處走，你偏要往上去。身體裡那股氣也是。','照影':'你能從一個人的影子，看出他剛才去了哪。','歸元':'你散的氣會自己回來。像有人在暗處替你收著。'};
+
+function talMake(lv,i,bn,dom,pj){
+ var m=TAL_TIER[lv],v=m.base+(i%3===2?1:0);
+ var spec={a:{},sta:0,silver:0,mood:0,fame:0},parts=[];
+ spec.a[dom]=v;parts.push(TAL_ATTR[dom]+'+'+v);
+ var vr=i%4;
+ if(vr===1){spec.sta=m.sta;parts.push('體力上限+'+m.sta);}
+ else if(vr===2){spec.silver=m.silver;parts.push('碎銀'+m.silver+'兩');}
+ else if(vr===3){spec.mood=m.mood;parts.push('心情+'+m.mood);}
+ if(lv==='天'||lv==='地'){
+  var sec=['gu','shen','nei','wu','li'][(i+2)%5];
+  if(sec!==dom){var sv=(lv==='天'?3:1);spec.a[sec]=(spec.a[sec]||0)+sv;parts.push(TAL_ATTR[sec]+'+'+sv);}
+ }
+ if(m.fame){spec.fame=m.fame;parts.push('聲望+'+m.fame);}
+ if(lv==='天'){
+  var all=['li','gu','shen','nei','wu'];
+  for(var ai=0;ai<all.length;ai++){if(all[ai]!==dom&&all[ai]!==sec)spec.a[all[ai]]=(spec.a[all[ai]]||0)+1;}
+  parts.push('五維各+1（天階）');
+ }
+ var ds;
+ if(lv==='天'){ds=TAL_TDS[bn]||('你身上的'+bn+'，旁人看不出來。'+TAL_TAIL['天']);}
+ else if(lv==='地'){ds='你的'+bn+'已到「'+pj+'」的地步。'+TAL_TAIL['地'];}
+ else if(lv==='玄'){ds='你的'+bn+pj+'，已不是花架子。'+TAL_TAIL['玄'];}
+ else{ds='你的'+bn+pj+'。'+TAL_TAIL['黃'];}
+ return {id:'t'+({'天':'T','地':'D','玄':'X','黃':'H'}[lv])+i,
+  name:(lv==='天'?bn:bn+pj),lv:lv,color:LVCOLOR[lv],ds:ds,
+  ef:parts.join('、')+'。',spec:spec,
+  apply:function(s){
+   for(var k in this.spec.a){s.attrs[k]=(s.attrs[k]||0)+this.spec.a[k];}
+   if(this.spec.sta){s.staMax+=this.spec.sta;s.sta+=this.spec.sta;}
+   if(this.spec.silver)s.silver+=this.spec.silver;
+   if(this.spec.mood)s.mood=Math.min(100,s.mood+this.spec.mood);
+   if(this.spec.fame)s.fame+=this.spec.fame;
+  }};
+}
+function talShuffleIdx(n,seed){
+ var a=[],i,j,t,r=seed;
+ for(i=0;i<n;i++)a.push(i);
+ for(i=n-1;i>0;i--){r=(r*1103515245+12345)%2147483648;j=r%(i+1);t=a[i];a[i]=a[j];a[j]=t;}
+ return a;
+}
+function talPair(list,wlist,lv,seed){
+ var out=[],idx=talShuffleIdx(list.length*wlist.length,seed);
+ for(var k=0;k<idx.length;k++){
+  var i=Math.floor(idx[k]/wlist.length),j=idx[k]%wlist.length;
+  out.push(talMake(lv,i*wlist.length+j,list[i][0],list[i][1],wlist[j]));
+ }
+ return out;
+}
+function buildTalents(){
+ var out=[],i,j;
+ out=out.concat(talPair(TAL_H,TAL_HW,'黃',8817264));
+ out=out.concat(talPair(TAL_X,TAL_XW,'玄',3355033));
+ out=out.concat(talPair(TAL_D,TAL_DW,'地',999983));
+ out=out.concat(talPair(TAL_T,[''],'天',7717));
+ return out;
+}
+DESTINIES=DESTINIES.concat(buildTalents());
+var DEST_INDEX={};
+(function(){for(var i=0;i<DESTINIES.length;i++)DEST_INDEX[DESTINIES[i].id]=DESTINIES[i];})();
+function talById(id){return DEST_INDEX[id]||null;}
+
+function talRand(){
+ var r=Math.random()*100,acc=0,ord=['天','地','玄','黃'];
+ for(var i=0;i<ord.length;i++){acc+=TAL_TIER[ord[i]].w;if(r<acc)return ord[i];}
+ return '黃';
+}
+function talDraw(n,tier){
+ var res=[],seen={},guard=0;
+ while(res.length<n&&guard<400){
+  guard++;
+  var lv=tier||talRand();
+  var list=DESTINIES.filter(function(d){return d.lv===lv;});
+  if(!list.length)continue;
+  var d=list[Math.floor(Math.random()*list.length)];
+  if(!d||seen[d.id])continue;
+  seen[d.id]=1;res.push(d.id);
+ }
+ return res;
+}
+
+function talPanelHtml(){
+ if(!pick.talCand||!pick.talCand.length)pick.talCand=talDraw(3);
+ if(typeof pick.talRolls!=='number')pick.talRolls=6;
+ var h='<div class="tiers">天賦共 <b>'+DESTINIES.length+'</b> 條，分四階：'+
+  '<b style="color:#d8635c">天</b> ＞ <b style="color:#e6b458">地</b> ＞ <b style="color:#9a86d6">玄</b> ＞ <b style="color:#c8a45c">黃</b>。'+
+  '抽籤每次只給三條，撞上哪一階全看運氣。</div>';
+ h+='<div class="cards">';
+ for(var i=0;i<pick.talCand.length;i++){
+  var d=talById(pick.talCand[i]);if(!d)continue;
+  h+='<div class="card '+(pick.destiny===d.id?'sel':'')+'" data-tal="'+d.id+'">';
+  h+='<div class="nm">'+esc(d.name)+'<span class="lv" style="color:'+d.color+'">'+d.lv+'階</span></div>';
+  h+='<div class="ds">'+esc(d.ds)+'</div><div class="ef">'+esc(d.ef)+'</div></div>';
+ }
+ h+='</div>';
+ h+='<div class="tal-bar"><button class="tool" data-talroll="1" style="flex:1">再抽一批'+
+  '<span class="tal-n">剩 '+pick.talRolls+' 次</span></button>'+
+  '<button class="tool" data-tallist="1" style="flex:1">查看全部 '+DESTINIES.length+' 條</button></div>';
+ h+='<div class="tal-bar"><span class="tal-hint">指定階位抽（各耗一次）：</span>'+
+  '<span class="tal-chip" data-taltier="天" style="color:#d8635c">天</span>'+
+  '<span class="tal-chip" data-taltier="地" style="color:#e6b458">地</span>'+
+  '<span class="tal-chip" data-taltier="玄" style="color:#9a86d6">玄</span>'+
+  '<span class="tal-chip" data-taltier="黃" style="color:#c8a45c">黃</span></div>';
+ if(pick.destiny&&pick.destiny!=='cheat'){
+  var sd=talById(pick.destiny);
+  if(sd)h+='<div class="ef" style="margin-top:6px;color:#dcc9a0">已定：【'+esc(sd.name)+'】（'+sd.lv+'階）'+esc(sd.ef)+'</div>';
+ }
+ return h;
+}
+
+var TAL_VIEW={tier:'黃',page:0,q:''};
+function showTalList(){
+ TAL_VIEW={tier:'黃',page:0,q:''};
+ openModal('天 賦 總 覽 · '+DESTINIES.length+' 條','<div id="talListBody"></div>');
+ renderTalList();
+}
+function renderTalList(){
+ var b=$('talListBody');if(!b)return;
+ var counts={},ord=['天','地','玄','黃'],i;
+ for(i=0;i<DESTINIES.length;i++){counts[DESTINIES[i].lv]=(counts[DESTINIES[i].lv]||0)+1;}
+ var tabs='<div class="tal-bar">';
+ for(i=0;i<ord.length;i++){var t=ord[i];
+  tabs+='<span class="tal-chip'+(TAL_VIEW.tier===t?' on':'')+'" data-tabt="'+t+'" style="color:'+LVCOLOR[t]+'">'+t+'階 '+(counts[t]||0)+'</span>';}
+ tabs+='</div>';
+ tabs+='<input id="talQ" class="tal-input" placeholder="搜尋名稱或效果，例如：劍、碎銀、體力" value="'+esc(TAL_VIEW.q)+'">';
+ var list=DESTINIES.filter(function(d){
+  if(d.lv!==TAL_VIEW.tier)return false;
+  if(!TAL_VIEW.q)return true;
+  return d.name.indexOf(TAL_VIEW.q)>=0||d.ef.indexOf(TAL_VIEW.q)>=0;
+ });
+ var per=20;if(!list.length){b.innerHTML=tabs+'<div class="tal-hint" style="padding:16px 4px">這一階沒有符合的條目。</div>';bindTalList(b);return;}
+ var maxp=Math.ceil(list.length/per)-1;
+ var pg=Math.max(0,Math.min(TAL_VIEW.page,maxp));TAL_VIEW.page=pg;
+ var rows='';
+ for(i=pg*per;i<Math.min(list.length,pg*per+per);i++){var d=list[i];
+  rows+='<div class="tal-row'+(pick.destiny===d.id?' sel':'')+'" data-talsel="'+d.id+'">'+
+   '<span class="n">'+esc(d.name)+'</span><span class="e">'+esc(d.ef)+'</span></div>';}
+ var nav='<div class="tal-bar"><span class="tal-chip" data-page="-1">上一頁</span>'+
+  '<span class="tal-hint">'+(pg+1)+' / '+(maxp+1)+'　共 '+list.length+' 條</span>'+
+  '<span class="tal-chip" data-page="1">下一頁</span></div>';
+ b.innerHTML=tabs+rows+nav;
+ bindTalList(b);
+}
+function bindTalList(b){
+ var i,els;
+ els=b.querySelectorAll('[data-tabt]');
+ for(i=0;i<els.length;i++)els[i].onclick=function(){
+  TAL_VIEW.tier=this.getAttribute('data-tabt');TAL_VIEW.page=0;renderTalList();};
+ els=b.querySelectorAll('[data-page]');
+ for(i=0;i<els.length;i++)els[i].onclick=function(){
+  TAL_VIEW.page+=parseInt(this.getAttribute('data-page'),10)||0;renderTalList();};
+ els=b.querySelectorAll('[data-talsel]');
+ for(i=0;i<els.length;i++)els[i].onclick=function(){
+  pick.destiny=this.getAttribute('data-talsel');pick.cheat=false;
+  closeModal();renderCreate();};
+ var qi=b.querySelector('#talQ');
+ if(qi)qi.oninput=function(){TAL_VIEW.q=(this.value||'').trim();TAL_VIEW.page=0;renderTalList();
+  var q2=$('talQ');if(q2){q2.focus();q2.setSelectionRange&&q2.setSelectionRange(q2.value.length,q2.value.length);}};
+}
 
 /* ---- 清理稀疏動作陣列（早前補丁遺留的洞） ---- */
 (function(){
