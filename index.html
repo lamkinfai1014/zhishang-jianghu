@@ -326,6 +326,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -3035,6 +3036,12 @@ SCENES.yizhuang={
 
 /* ========== 結局 ========== */
 var ENDINGS={
+ zhishou:{k:'結局 · 上',t:'一間鋪子',
+  p:['紙淵的門在你身後合上，沒有聲音。',
+   '後來你們在城南開了一間小鋪。賣什麼都行：鹽、藥、紙、一句話。鋪子不大，帳是你記的，字是她寫的。',
+   '江湖上還有人在翻那本《武道》，翻到最後一頁也翻不到你。有人說你死了，有人說你走了。',
+   '只有鋪子的門檻被磨得很亮——那是一個每天進出很多回的人，留下的。'],
+  rank:'江湖評語：不接那本書，接了一雙手。'},
  shenxian:{k:'結局 · 上上',t:'紙上神仙',
   p:['你走出鎮撫司的時候，京師的雪停了。',
    '江湖上後來傳言，有個不願留名的年輕人，一夜之間翻了鎮撫司的底，卻沒有坐上那把椅子。有人說他去了蓬萊，有人說他回了破廟。',
@@ -4618,12 +4625,38 @@ function dlgEnd(){
  S.talk=null;
  save();draw();
 }
+/* ===== v38 規則：好感分四檔，她喚你的稱呼跟著改；定情之後才用最親那一檔 ===== */
+var CALLN={
+ shen:['客人','小夥子','你','當家的'],
+ su:['那位','你','藥罐子','餵藥的'],
+ liu:['閣下','你','餒劍的','同門'],
+ bai:['客官','你','熟人','知價的'],
+ luo:['公子','你','傻子','阿兄'],
+ han:['小哥','你','押鏢的','同伴'],
+ wen:['客官','你','熟客','夜裡的'],
+ qin:['客官','你','算帳的','東家'],
+ wan:['公子','你','席上的','留到最後的'],
+ lu:['病家','你','記名的','簿外的'],
+ jiang:['客人','你','守夜的','刀下的'],
+ gu:['來人','你','抄書的','留話的'],
+ tang:['客官','你','量尺的','穿我補的'],
+ shi:['岸上的','你','撐船的','同船'],
+ xue:['抓藥的','你','試藥的','藥底']
+};
+function callOf(s,k){
+ var a=CALLN[k];if(!a)return CHARS[k]?CHARS[k].name:'某人';
+ if(s.flags['token_'+k])return a[3];
+ var f=s.fav[k]||0;
+ return f<25?a[0]:(f<45?a[1]:a[2]);
+}
+function callTag(s,k){var n=callOf(s,k);return s.flags['met_'+k]?'　·　她喚你「'+n+'」':'';}
+
 function renderTalk(){
  if(!S.talk)return;
  var box=$('choices');
  var d=DLG_DATA[S.talk.k],node=d[S.talk.n];
  if(!node||!node.ch){
-  var k0=S.talk.k,h='';
+  var k0=S.talk.k,h=(S.flags['met_'+k0]?'<div class="dlg-h">她喚你「'+esc(callOf(S,k0))+'」</div>':'');
   /* v29 規則：她心願了結，交談的收尾會多一句只屬於這條線的話 */
   if(S.flags['wish_'+k0]&&!S.flags['wishsay_'+k0]&&WISH[k0]){
    h+='<button class="choice dlg" data-wish="1"><span class="txt">（她那件事，你還記得）</span></button>';
@@ -4686,7 +4719,7 @@ function renderTalk(){
   };
   return;
  }
- var h='<div class="dlg-h">與 '+esc(castName(S.talk.k))+' 交談　·　'+esc(castTitle(S.talk.k))+'</div>';
+ var h='<div class="dlg-h">與 '+esc(castName(S.talk.k))+' 交談　·　'+esc(castTitle(S.talk.k))+callTag(S,S.talk.k)+'</div>';
  for(var i=0;i<node.ch.length;i++){
   h+='<button class="choice dlg" data-dlg="'+i+'"><span class="txt">'+esc(node.ch[i].t)+'</span></button>';
  }
@@ -6269,6 +6302,79 @@ function dEcho(s,k){
  }
  else gain(s,'回聲 · 好感 +3、潛能 +5');
 }
+
+/* ===== v38 · 定情之物：好感六十五以上，她會把一直帶著的一件舊物交給你（每人一次，耗一更） ===== */
+var TOKEN={
+ shen:{n:'缺口的青瓷盞',look:'她從櫃底摸出一隻青瓷盞，缺口在沿上。拇指順著那道缺口抹了一圈，抹了三下才放下。',
+  say:'這盞他用了十一年。我留著，只會天天擦。你拿去吧，擦你的。'},
+ su:{n:'小銅藥秤',look:'她把藥秤從袖裡抽出來，秤盤上有幾道刮痕。她吹了吹盤底看不見的藥末。',
+  say:'七歲那年用它。稱過七十三種毒。給你，往後稱你自己的命。'},
+ liu:{n:'半截劍穗',look:'劍穗早斷了，紅繩只剩半截，繞在她指上。她解了兩圈，才解下來。',
+  say:'斷過一次，接不上。你收著，我這把劍就少一件東西。'},
+ bai:{n:'一枚磨平了字的銅錢',look:'她兩指夾著一枚銅錢轉了半圈，字早磨沒了，邊緣卻很亮。',
+  say:'第一筆生意的錢。買的是我自己。現在歸你。'},
+ luo:{n:'一雙針腳歪的布鞋',look:'她把鞋從包袱裡拿出來，先拍掉上頭的灰，再把鞋底翻給你看，針腳歪歪扭扭。',
+  say:'納得不好。你穿，走遠些。'},
+ han:{n:'鏢局銅鈴',look:'她捏著一枚小銅鈴搖了搖，聲音是啞的。搖完用袖子擦了擦鈴口。',
+  say:'響過三次，三次都有人沒回來。你帶著，別讓它響第四次。'},
+ wen:{n:'溫酒的小銅壺',look:'她把一隻小銅壺放在桌上，壺身被手心磨得發亮，壺嘴有一處磕痕。',
+  say:'店裡最舊的一隻。溫過我爹的酒，也溫過你的。'},
+ qin:{n:'缺珠的算盤',look:'她把算盤推過來，順手撥了一下，指尖跳過空著的檔位。',
+  say:'十三檔，少了三顆珠。我娘說，少的那幾顆，是留給家裡人的。'},
+ wan:{n:'繡了半朵花的舊帕',look:'帕子疊得整整齊齊，角上繡了半朵花，線斷了，線頭還露著。',
+  say:'繡了一半。那年我十四歲。你收著，別笑。'},
+ lu:{n:'寫禿了的筆',look:'她把一支筆放在簿子上，筆尖已經分叉。她用指甲把分叉的毫毛理了理。',
+  say:'記過三千七百個名字。寫到你的時候，筆尖就鈍了。換一支給你。'},
+ jiang:{n:'磨薄的磨刀石',look:'磨刀石只剩薄薄一片，四邊都圓了。她放在你手邊，指節在石面上敲了兩下。',
+  say:'磨過七把刀。剩下這塊，給你磨你的。'},
+ gu:{n:'青梧藏書印',look:'她從書櫃最上層取下一枚小銅印，印面兩個字磨得有點淺。她用指腹按了按印面。',
+  say:'印過別人家的書。自己的書，一本也沒印成。這個給你。'},
+ tang:{n:'磨出毛邊的針線包',look:'針線包布面起了毛，她攤開一半，針都插在布上，只剩兩色線。',
+  say:'針都在，線少了兩色。你衣裳破了，自己補。'},
+ shi:{n:'打了死結的舊纜繩',look:'一小段舊纜繩，結打得很實，她試著扯了一下，沒扯開，就塞到你手裡。',
+  say:'江上用它拴過船，也拴過我。你解不開的，就別解。'},
+ xue:{n:'蠟封的小瓷瓶',look:'她從藥屜最裡頭拿出一個小瓷瓶，瓶口蠟封還沒拆。她把它對著燈看了看。',
+  say:'裡頭不是毒。是治毒的。我這行，總得留一瓶反悔的。'}
+};
+(function(){
+ Object.keys(TOKEN).forEach(function(k){
+  var sid=DLG_SCENE[k],sc=SCENES[sid];if(!sc||!CHARS[k])return;
+  for(var i=0;i<sc.actions.length;i++){if(sc.actions[i]&&sc.actions[i]._tok===k)return;}
+  sc.actions.push({label:'她把'+TOKEN[k].n+'遞給你',cost:1,cat:'人',_tok:k,
+   hide:function(s){return !!s.talk||!s.flags['met_'+k]||(s.fav[k]||0)<65||!!s.flags['token_'+k];},
+   run:function(s){
+    var T=TOKEN[k],ch=CHARS[k];
+    s.flags['token_'+k]=1;
+    say(s,T.look);
+    say(s,'「'+T.say+'」');
+    say(s,'東西不大，握在手裡有點涼。她沒有再看它一眼，只把空出來的那隻手收回袖裡。');
+    chGain(s,k,10);moodTo(s,18);s.pot+=12;
+    clueAdd(s,'人物','她那件'+T.n+'的來歷');
+    gain(s,'定情之物 · 好感 +10、心情 +18、潛能 +12');
+   }});
+ });
+})();
+
+/* v38 規則：情緣已定、舊物在手，紙淵可以不走 */
+(function(){
+ var sid='abyss';var sc=null;
+ Object.keys(SCENES).forEach(function(id){
+  var a=SCENES[id].actions||[];
+  for(var i=0;i<a.length;i++){if(a[i]&&a[i].label&&a[i].label.indexOf('牽著她的手，走出紙淵')>=0){sc=SCENES[id];sid=id;break;}}
+ });
+ if(!sc)return;
+ for(var i=0;i<sc.actions.length;i++){if(sc.actions[i]&&sc.actions[i]._zhishou)return;}
+ sc.actions.push({label:'不接那本書，牽她的手回城',cost:3,cat:'走',_zhishou:1,
+  hide:function(s){return !s.romance||!s.flags['token_'+s.romance]||clueCount(s)<3;},
+  run:function(s){
+   var ch=CHARS[s.romance];
+   say(s,'你把那本《武道》按回桌上。紙頁自己合上了，像被人撫平。');
+   say(s,'顧寒山抬眼：「讀完了，就不要了？」你說：「我要的那一頁，不在這本裡。」');
+   say(s,'他沒攔。他只是把那本書往火盆那邊推了推，推了一半又停住。');
+   say(s,ch.name+'在外頭等你。見你出來，她先把攥在手裡的那件舊物收回袖裡，才伸手。');
+   ending(s,'zhishou');
+  }});
+})();
 
 </script>
 </body>
