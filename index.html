@@ -325,6 +325,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -4651,6 +4652,10 @@ function renderTalk(){
   if(ASKME[k0]&&(S.fav[k0]||0)>=40&&((S.flags['askme_'+k0]||0)<ASKME[k0].length)&&!S.flags['askmed_'+k0+'_'+((S.dark&&S.dark.day)||S.day)]){
    h+='<button class="choice dlg" data-askme="1"><span class="txt">（她像是有話要問）</span></button>';
   }
+  /* v37 規則：她答過的那句話她記著；好感四十五以上，每日可聽她提起一次 */
+  if(ECHO[k0]&&S.flags['amtxt_'+k0]&&(S.fav[k0]||0)>=45&&!S.flags['echod_'+k0+'_'+((S.dark&&S.dark.day)||S.day)]){
+   h+='<button class="choice dlg" data-echo="1"><span class="txt">（她提起你從前答過的那句）</span></button>';
+  }
   h+='<button class="choice" onclick="dlgEnd()"><span class="txt">（點了點頭，不再問）</span><span class="cost">結束</span></button>';
   box.innerHTML=h;
   var wb=box.querySelector('[data-wish]');
@@ -4669,6 +4674,8 @@ function renderTalk(){
   if(tb)tb.onclick=function(){var kk=S.talk.k;dlgEnd();dTogether(S,kk);};
   var amb=box.querySelector('[data-askme]');
   if(amb)amb.onclick=function(){dAskMeMenu();};
+  var eb2=box.querySelector('[data-echo]');
+  if(eb2)eb2.onclick=function(){var kk=S.talk.k;dlgEnd();dEcho(S,kk);};
   var eb=box.querySelector('[data-errand]');
   if(eb)eb.onclick=function(){
    var kk=S.talk.k,e=ERRAND[kk];if(!e)return;
@@ -6202,6 +6209,7 @@ function dAskMeDo(i){
  var dy=(S.dark&&S.dark.day)||S.day||1;
  S.flags['askme_'+k]=n+1;
  S.flags['askmed_'+k+'_'+dy]=1;
+ S.flags['amtxt_'+k]=a.t;S.flags['amgo_'+k]=((a.fav||0)>=4?1:0);
  chGain(S,k,a.fav||0);
  moodTo(S,a.mood||0);
  if(a.pot)S.pot+=a.pot;
@@ -6216,6 +6224,50 @@ function dAskMeDo(i){
  }
  gain(S,'她問 · 好感 +'+(a.fav||0)+'、心情 +'+(a.mood||0)+(a.pot?'、潛能 +'+a.pot:''));
  dlgEnd();
+}
+
+
+/* ===== v37 · 她記著你那句話：回聲（好感四十五以上，每日一次） ===== */
+var ECHO={
+ shen:'燈下她又翻出那本舊帳，指著一頁邊角的墨痕：「這頁我看了三年，看到墨都淡了。你那天說的，我這幾日總想起來。」',
+ su:'她正碾藥，碾輪壓過藥材的聲音很慢：「我這行做久了，耳朵裡只剩兩種聲音：藥碾，與人在門口的喘氣。你那句，是第三種。」',
+ liu:'她把劍橫在膝上，劍穗繞了三圈沒解：「練劍的人記性好，只記招式。你那天說的，我卻記成了另一句。」',
+ bai:'案上攤著抄了一半的書，硯裡的墨乾了一層：「抄書的人，抄過的字都會忘。你那天說的，我沒忘。」',
+ luo:'灶上燉著一鍋，她掀蓋聞了聞：「煮東西的人最記不住話。你那天說的，我倒記住了。」',
+ han:'她擦著刀，刀身映著燈：「走鏢的人記路，不記話。可你那句，我路上想起過兩回。」',
+ wen:'酒樓散了，她把凳子一張張翻上桌：「開店的一天聽幾百句。你那句，我留下了。」',
+ qin:'算盤擺在面前，珠子一顆沒動：「押鏢的人記帳，不記人話。你那句，我記在另一本上了。」',
+ wan:'席已散，她還在原位，手裡轉著一隻空杯：「席上的話，我聽過就丟。你那句，我沒丟。」',
+ lu:'簿子翻到某一頁，她用指腹壓住：「我這本子上記的都是該記的。你那句，我寫在邊上。」',
+ jiang:'她在階上磨刀，磨石的聲音很輕：「守夜的人最不缺話聽。你那句，是我自己願意聽的。」',
+ gu:'她把一疊紙從櫃裡抱出來，又放回去：「這裡收的都是死人的話。你那天說的，我沒往裡收。」',
+ tang:'她手裡一件沒做完的衣裳，針停在半空：「做衣裳的人記尺寸。你那句，我記在布上。」',
+ shi:'她把船纜繞好，坐在船頭：「江上風大，話一出口就吹散。你那天說的，我抓住了。」',
+ xue:'藥屜拉開一半，她低頭認味：「我這鼻子記得住幾百味藥。你那句，也佔了一格。」'
+};
+function dEcho(s,k){
+ var e=ECHO[k],ch=CHARS[k];if(!e||!ch)return;
+ dEnsure(s);
+ var txt=s.flags['amtxt_'+k];
+ if(!txt){say(s,'她沒提起什麼。');return;}
+ if((s.fav[k]||0)<45){say(s,ch.name+'把話咽了回去，只說今日風大。');return;}
+ var dy=(s.dark&&s.dark.day)||s.day||1;
+ if(s.flags['echod_'+k+'_'+dy]){say(s,'她今日已經提過一遍了。再提，就成了翻舊帳。');return;}
+ s.flags['echod_'+k+'_'+dy]=1;
+ say(s,e);
+ say(s,'「你從前說：'+txt+'」她說，「我記著。」');
+ if(s.flags['amgo_'+k])say(s,'她說這句時沒有看你，只把手邊的東西往旁邊挪了挪，給你騰出半張桌面。');
+ else say(s,'她說完了，補一句：「那句話我到今日還不服。可我記著。」');
+ chGain(s,k,3);s.pot+=5;
+ var n=(s.flags['echon_'+k]||0)+1;s.flags['echon_'+k]=n;
+ if(n>=3&&!s.flags['echo3_'+k]){
+  s.flags['echo3_'+k]=1;s.pot+=8;chGain(s,k,4);
+  clueAdd(s,'人物','她寫在紙邊的那一句');
+  say(s,'【玄階 · 她替你記下】她從袖裡摸出一張裁得極小的紙，把你那句話寫上去，字很小，擠在紙邊。「寫下來，往後就沒人改得動。」');
+  say(s,'她把紙折了兩折，塞進你衣襟裡。');
+  gain(s,'回聲 · 好感 +7、潛能 +13、人物線索一條');
+ }
+ else gain(s,'回聲 · 好感 +3、潛能 +5');
 }
 
 </script>
