@@ -368,6 +368,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -1360,7 +1361,7 @@ function mapAdj(id){var r=[];MAPEDGES.forEach(function(e){
  else if(e[1]===id)r.push({to:e[0],cost:e[2]});});return r;}
 
 function mapAct(){
- return {label:'展開地圖，尋路前往',cost:0,cat:'走',run:function(s){showMap();}};
+ return {label:'展開地圖，尋路前往',cost:0,cat:'走',_free:1,run:function(s){showMap();}};
 }
 var SCENES={};
 
@@ -3231,9 +3232,18 @@ function act(a){
  a.run(S);
  /* v40 規則：標示多少就扣多少，run 內的追加損傷最多再 2 點，避免「寫 −2 實掉 10」 */
  if(S.sta<_sta0-(pc+2))S.sta=_sta0-(pc+2);
- if(S.scene!==prevScene&&S.dark.t>0)dTide(S,1,'你換了地方，有人跟著換了地方。');
+ /* v41 規則：同城走動不佔一更，也不惹暗流 */
+ if(S.scene!==prevScene){
+  var _A=MAPNODES[prevScene],_B=MAPNODES[S.scene];
+  var _sameReg=!!(_A&&_B&&_A.region===_B.region);
+  if(_sameReg&&!a._free&&pc<=2)S.dark.t=Math.min(DAY_TIME,S.dark.t+1);
+  if(!_sameReg&&S.dark.t>0)dTide(S,1,'你換了地方，有人跟著換了地方。');
+ }
  /* v28 · 兩人同行，換地方時多一雙眼睛認得出來 */
- if(S.scene!==prevScene&&S.comp&&S.dark.t>0)dTide(S,1,'她跟在你半步之後。有人看得出她不是本地走路的樣子。');
+ if(S.scene!==prevScene&&S.comp&&S.dark.t>0){
+  var _A2=MAPNODES[prevScene],_B2=MAPNODES[S.scene];
+  if(!(_A2&&_B2&&_A2.region===_B2.region))dTide(S,1,'她跟在你半步之後。有人看得出她不是本地走路的樣子。');
+ }
  if(S.day!==prevDay){S.dark.day=S.day;S.dark.t=DAY_TIME;dSummary(S);}
  if(S.sta<=0)checkDeath(S);
  if(S.sta<0)S.sta=0;
@@ -3648,6 +3658,25 @@ function showStatus(){
 }
 
 
+
+/* ===== v41 · 走動按里程計價 =====
+   原本 203 條路全是手寫價：最短 6 步的鄰街要 1–2 點，跨省要 8 點；
+   而每走一段都吃掉一整個「更」，還加一點暗流——走去隔壁街比打一架還貴。
+   現在：按兩地直線距離算體力，十步以內不佔更、不惹暗流。 */
+function mileDist(a,b){
+ var A=MAPNODES[a],B=MAPNODES[b];
+ if(!A||!B)return 20;
+ return Math.sqrt(Math.pow(A.x-B.x,2)+Math.pow(A.y-B.y,2));
+}
+function mileCost(a,b){
+ var d=mileDist(a,b);
+ if(d<10)return 1;
+ if(d<18)return 2;
+ if(d<30)return 3;
+ return 4;
+}
+/* 十步之內＝城中一帶，走過去而已，不算一更 */
+function mileHours(a,b){return mileDist(a,b)<14?0:1;}
 function showMap(){
  if(!S)return;
  var h='<div class="mapwrap"><span class="mtag">大 玄 江 湖 · 九 大 勢 力</span>';
@@ -3675,7 +3704,8 @@ function showMap(){
    var adj=mapAdj(id),k,btns='';
    for(k=0;k<adj.length;k++){
     var t=adj[k].to;
-    btns+='<button class="tool" data-go="'+t+'" data-cost="'+adj[k].cost+'" style="margin:6px 6px 0 0">往'+esc(MAPNODES[t].label)+'（體力 −'+adj[k].cost+'）</button>';
+    var _mc=mileCost(id,t),_mh=mileHours(id,t);
+    btns+='<button class="tool" data-go="'+t+'" data-cost="'+_mc+'" data-hrs="'+_mh+'" style="margin:6px 6px 0 0">往'+esc(MAPNODES[t].label)+'（體力 −'+_mc+(_mh?' · 一更':' · 不佔更')+'）</button>';
    }
    txt+=(adj.length?btns:'<span style="color:#8c8473">此地無鄰路。</span>');
    $('mapHint').innerHTML=txt;
@@ -3683,14 +3713,19 @@ function showMap(){
    for(var j=0;j<gs.length;j++){
     gs[j].onclick=function(){
      var to=this.getAttribute('data-go'),cost=parseInt(this.getAttribute('data-cost'),10);
+     var hrs=parseInt(this.getAttribute('data-hrs'),10)||0;
      if(S.sta<cost){say(S,'【不行】體力不夠走這段路。');draw();return;}
      if(to==='final'&&!(S.flags.metGu||S.flags.truthKnown)){say(S,'【不行】你還不知道紙淵的入口。');draw();return;}
      if(to==='capital'&&!(S.flags.metGu||S.flags.liuHeart||S.flags.motherClue||S.flags.fenglingCard||S.flags.clerk||S.flags.royalKin||S.flags.guard)){say(S,'【不行】你還沒有能進京的由頭。');draw();return;}
      dEnsure(S);
-     if(S.dark.t<=0){say(S,'【時候】今日的時候用盡了，走不動。先找個地方過夜。');closeModal();draw();return;}
-     S.dark.t-=1;
+     if(hrs>0&&S.dark.t<=0){say(S,'【時候】今日的時候用盡了，走不動。先找個地方過夜。');closeModal();draw();return;}
+     S.dark.t=Math.max(0,S.dark.t-hrs);
      S.sta-=cost;
-     closeModal();gotoScene(S,to);dTide(S,1,'你換了地方，有人跟著換了地方。');save();draw();
+     var _far=(MAPNODES[S.scene]&&MAPNODES[to]&&MAPNODES[S.scene].region!==MAPNODES[to].region);
+     closeModal();gotoScene(S,to);
+     /* v41 規則：只有跨府遠行才惹暗流，城裡走兩條街不算 */
+     if(_far&&S.dark.t>0)dTide(S,1,'你出了城，路上有人跟著。');
+     save();draw();
     };
    }
   };
@@ -6499,6 +6534,32 @@ var TOKEN={
    var t=a[i];if(!t||typeof t.cost!=='number')continue;
    if(t.cost>4){t.cost=4;cv++;}
    if(t.cat==='人'&&t.cost>2){t.cost=2;ci++;}
+  }
+ });
+})();
+
+/* ===== v41 · 把所有路的價改成里程價（原本最高要 8 點） ===== */
+(function(){
+ if(typeof MAPEDGES==='undefined')return;
+ for(var i=0;i<MAPEDGES.length;i++){
+  var e=MAPEDGES[i];
+  if(!e||!MAPNODES[e[0]]||!MAPNODES[e[1]])continue;
+  e[2]=mileCost(e[0],e[1]);
+  e[3]=mileHours(e[0],e[1]);
+ }
+})();
+
+/* ===== v41 · 場景裡的「走」也照里程定價，免得同一段路在牌上與地圖上兩個價 ===== */
+(function(){
+ var n=0;
+ Object.keys(SCENES).forEach(function(sid){
+  var sc=SCENES[sid];if(!sc||!sc.actions)return;
+  for(var i=0;i<sc.actions.length;i++){
+   var a=sc.actions[i];if(!a||!a.run)continue;
+   if(actCat(a)!=='走')continue;
+   var m=/gotoScene\(s,'([A-Za-z0-9_]+)'\)/.exec(a.run.toString());
+   if(!m||!MAPNODES[m[1]]||!MAPNODES[sid])continue;
+   a.cost=mileCost(sid,m[1]);n++;
   }
  });
 })();
