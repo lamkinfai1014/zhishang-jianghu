@@ -299,7 +299,7 @@ body{display:flex;justify-content:center}
     <span class="chip">潛能<b id="cPot">0</b></span>
     <span class="chip">聲望<b id="cFame">0</b></span>
     <span class="chip">銀兩<b id="cSilver">0</b></span>
-    <span class="chip">日<b id="cDay">1</b></span>
+    <span class="chip">曆<b id="cDay">三月初三</b></span>
     <span class="chip">心情<b id="cMood">60</b></span>
     <span class="chip" id="tideChip">暗流<b id="cTide">0/6</b></span>
     <span class="chip">時<b id="cTime">8</b> 信<b id="cTrust">5</b> 氣<b id="cNerve">5</b></span>
@@ -331,6 +331,7 @@ body{display:flex;justify-content:center}
 </div>
 
 <script>
+
 
 
 
@@ -3328,6 +3329,44 @@ function renderCreate(){
 }
 
 /* ========== 繪製：遊戲 ========== */
+
+/* ===== v42 · 曆法：把「日 1」換成大玄三年 三月初三 =====
+   一月大、一月小（30／29 日）相間；過了十二月就進一年。 */
+var ERA='大玄';
+var CAL0={y:3,m:3,d:3};
+var MONTH_LEN=[30,29,30,29,30,29,30,29,30,29,30,29];
+var MNAME=['正月','二月','三月','四月','五月','六月','七月','八月','九月','十月','冬月','臘月'];
+var DNAME=['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十',
+ '十一','十二','十三','十四','十五','十六','十七','十八','十九','二十',
+ '廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
+var HOURS=['亥時','戌時','酉時','申時','未時','午時','巳時','辰時','卯時'];
+function calNum(n){
+ var dg=['〇','一','二','三','四','五','六','七','八','九'];
+ if(n<=10)return n===10?'十':dg[n];
+ if(n<20)return '十'+dg[n-10];
+ var t=Math.floor(n/10),r=n%10;
+ return dg[t]+'十'+(r?dg[r]:'');
+}
+function calOf(day){
+ var y=CAL0.y,m=CAL0.m,d=CAL0.d,i=1;
+ while(i<day){
+  i++;d++;
+  if(d>MONTH_LEN[m-1]){d=1;m++;if(m>12){m=1;y++;}}
+ }
+ return {y:y,m:m,d:d,dayp:day};
+}
+function calText(day){
+ var c=calOf(day||1);
+ return ERA+calNum(c.y)+'年 · '+MNAME[c.m-1]+DNAME[c.d-1];
+}
+function calShort(day){
+ var c=calOf(day||1);
+ return MNAME[c.m-1]+DNAME[c.d-1];
+}
+function hourName(t){
+ var i=Math.max(0,Math.min(8,t||0));
+ return HOURS[8-i]||HOURS[0];
+}
 function draw(){
  if(view==='create'||!S){renderCreate();return;}
  $('create').style.display='none';
@@ -3341,11 +3380,11 @@ function draw(){
  $('staFill').style.width=pct+'%';
  $('staBar').className=(S.sta<=12)?'bar low':'bar';
  $('cPot').textContent=S.pot;$('cFame').textContent=S.fame;$('cSilver').textContent=S.silver;
- $('cDay').textContent=S.day;$('cMood').textContent=Math.round(S.mood);
+ $('cDay').textContent=calShort(S.day);$('cMood').textContent=Math.round(S.mood);
  dEnsure(S);
  var ct=$('cTide');if(ct){ct.textContent=S.dark.c+'/'+TIDE_MAX;}
  var cp=$('tideChip');if(cp){cp.className='chip'+(S.dark.c>=4?' tide':'');}
- var ctt=$('cTime');if(ctt)ctt.textContent=S.dark.t;
+ var ctt=$('cTime');if(ctt)ctt.textContent=hourName(S.dark.t);
  var ctr=$('cTrust');if(ctr)ctr.textContent=S.dark.tr;
  var cnv=$('cNerve');if(cnv)cnv.textContent=S.dark.nv;
  var ob=S.talk?{t:'交談中 · '+castName(S.talk.k),s:'她說一句，你答一句。話說完了，路才走得下去。'}:objLine();
@@ -3375,6 +3414,7 @@ function renderStory(){
   h+='<div class="ending"><div class="k">'+esc(st.k)+'</div><div class="t">'+esc(st.t)+'</div>';
   for(i=0;i<st.p.length;i++)h+='<p>'+esc(st.p[i])+'</p>';
   h+='<div class="rank">'+esc(st.rank)+'</div>';
+  h+='<div class="sum">行止：'+esc(calText(1))+' 起　至 '+esc(calText(S.day))+' 止，共 '+S.day+' 日</div>';
   h+='<div class="sum">暗流：時鐘 '+((S.dark&&S.dark.c)||0)+'／6 · 線索 '+((S.dark&&S.dark.cl)||0)+' 條 · 信任 '+((S.dark&&S.dark.tr)||5)+' · 底氣 '+((S.dark&&S.dark.nv)||5)+'</div>';
   h+='<div class="sum">終局：體力 '+Math.round(S.sta)+' · 力量 '+S.attrs.li+' · 根骨 '+S.attrs.gu+' · 身法 '+S.attrs.shen+' · 內力 '+S.attrs.nei+' · 悟性 '+S.attrs.wu+' · 聲望 '+S.fame+'</div>';
   h+='</div>';
@@ -4989,7 +5029,7 @@ function dTide(s,n,why){
 }
 function dSummary(s){
  dEnsure(s);
- s.log.push({cls:'gain',text:'第 '+s.day+' 日 · 存檔摘要'});
+ s.log.push({cls:'gain',text:calText(s.day)+'（第 '+s.day+' 日）· 存檔摘要'});
  say(s,'已得線索 '+s.dark.cl+' 條；底氣 '+s.dark.nv+'／10，信任 '+s.dark.tr+'／10；暗流 '+s.dark.c+'／6，尚有 '+(TIDE_MAX-s.dark.c)+' 格。');
 }
 
@@ -5010,7 +5050,7 @@ function dRest(s){
  var _b4=s.sta;s.sta=Math.min(s.staMax,s.sta+_rec);
  moodTo(s,6);
  say(s,'你找了個避風的地方靠了一夜。醒來時天還沒亮，街上有人推車經過。');
- gain(s,'睡一夜 · 體力 +'+(s.sta-_b4)+'（'+Math.round(s.sta)+'／'+s.staMax+'）');
+ gain(s,'睡一夜 · '+(s.sta-_b4>0?('體力 +'+(s.sta-_b4)):'體力已滿')+'（'+Math.round(s.sta)+'／'+s.staMax+'）　醒來是'+calText(s.day));
  dTide(s,1,'拖延也會被記帳。');
 }
 /* P0-1 改：觀察／打聽／試探，暗流、成功率、產出、失敗後果四項全部不同 */
@@ -6563,6 +6603,7 @@ var TOKEN={
   }
  });
 })();
+
 
 </script>
 </body>
