@@ -64,7 +64,7 @@ body{display:flex;justify-content:center}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* ---------- 選項 ---------- */
-.choices{position:relative;z-index:3;padding:8px 14px 14px;border-top:1px solid rgba(200,164,92,.2);
+.choices{position:relative;z-index:3;margin-top:auto;padding:8px 14px 14px;border-top:1px solid rgba(200,164,92,.2);
   background:linear-gradient(180deg,rgba(9,11,16,.55),rgba(8,9,13,.97));max-height:43dvh;overflow-y:auto}
 .choice{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;
   padding:11px 13px;margin:5px 0;border:1px solid rgba(200,164,92,.26);border-radius:2px;
@@ -242,6 +242,44 @@ body{display:flex;justify-content:center}
 .dk-row.warn b{color:#e08573}
 .dk-row.warn i::after{background:linear-gradient(90deg,#8e3b38,#e08573)}
 .danger{color:#e08573;font-size:14px;letter-spacing:.1em;margin:12px 0 6px;border-top:1px solid rgba(201,86,63,.3);padding-top:8px}
+
+/* ===== v39 · 場景牌：畫面只列此間之物，紀事折疊，交談才展開 ===== */
+.board{position:relative;z-index:2;flex:1;min-height:0;overflow-y:auto;padding:12px 14px 20px;scroll-behavior:smooth}
+.board::-webkit-scrollbar{width:4px}
+.board::-webkit-scrollbar-thumb{background:rgba(200,164,92,.28)}
+.bd-h{display:flex;align-items:baseline;gap:9px;margin:0 0 6px}
+.bd-h .n{color:#e8e1cf;font-size:18px;letter-spacing:.2em;font-weight:600}
+.bd-h .v{color:#7e7666;font-size:10.5px;letter-spacing:.14em}
+.bd-h .rg{margin-left:auto;font-size:10px;letter-spacing:.14em;color:#8c8473;border:1px solid rgba(200,164,92,.2);padding:1px 6px}
+.bd-here{margin:0 0 13px;padding:2px 0 2px 10px;border-left:2px solid rgba(200,164,92,.34);
+  font-size:12.5px;line-height:1.8;color:#9d9585}
+.bd-g{margin:0 0 11px}
+.bd-g>h4{margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:10px;font-weight:400;
+  letter-spacing:.24em;color:#8c8473}
+.bd-g>h4 i{flex:1;height:1px;background:rgba(200,164,92,.14);font-style:normal}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:6px}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:7px;
+  min-height:54px;padding:9px 10px;border:1px solid rgba(200,164,92,.22);border-radius:2px;
+  background:linear-gradient(158deg,rgba(200,164,92,.075),rgba(200,164,92,.012));
+  color:#e6dfcd;font:inherit;font-size:13px;line-height:1.45;text-align:left;cursor:pointer;transition:.16s}
+.tile:hover:not(:disabled){border-color:rgba(200,164,92,.72);
+  background:linear-gradient(158deg,rgba(200,164,92,.16),rgba(200,164,92,.03))}
+.tile:disabled{opacity:.36;cursor:not-allowed}
+.tile .tl{display:block}
+.tile .cv{display:block;font-size:9.5px;letter-spacing:.05em;color:#8c8473}
+.tile.wide{grid-column:1/-1;min-height:0}
+.feed{position:relative;z-index:2;flex:none;border-top:1px solid rgba(200,164,92,.16);
+  background:rgba(6,7,10,.82);padding:6px 14px 8px;max-height:22dvh;overflow-y:auto;scroll-behavior:smooth}
+.feed.talk{flex:1;max-height:none;background:rgba(8,9,13,.94)}
+.feed.full{max-height:none;flex:1;padding-top:14px}
+.feed::-webkit-scrollbar{width:4px}
+.feed::-webkit-scrollbar-thumb{background:rgba(200,164,92,.24)}
+.fd-h{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.2em;color:#7e7666;
+  cursor:pointer;padding:1px 0 5px;border-bottom:1px dashed rgba(200,164,92,.14);margin-bottom:5px}
+.fd-h b{color:#c8a45c;font-weight:400;letter-spacing:0}
+.fd-h em{margin-left:auto;font-style:normal;color:#8c8473;letter-spacing:.1em}
+.feed .narr,.feed .sys,.feed .gain{font-size:12.5px;line-height:1.72;margin:2px 0}
+@media(max-width:370px){.tiles{grid-template-columns:1fr}.bd-h .n{font-size:16px}}
 </style>
 </head>
 <body>
@@ -277,7 +315,8 @@ body{display:flex;justify-content:center}
   <div class="objbar" id="objBar" onclick="showSceneHints()">
     <b id="objT">此間未了</b><span id="objS"></span>
   </div>
-  <main class="story" id="story"></main>
+  <div class="board" id="board"></div>
+  <div class="feed" id="story"></div>
   <section class="choices" id="choices"></section>
 </div>
 
@@ -292,6 +331,7 @@ body{display:flex;justify-content:center}
 </div>
 
 <script>
+
 
 
 
@@ -3296,28 +3336,73 @@ function draw(){
  var ob=S.talk?{t:'交談中 · '+castName(S.talk.k),s:'她說一句，你答一句。話說完了，路才走得下去。'}:objLine();
  var ot=$('objT'),os=$('objS');
  if(ot)ot.textContent=ob.t;if(os)os.textContent=ob.s;
- renderStory();renderChoices();
+ renderStory();renderChoices();uiMode();
 }
 
 function renderStory(){
- var box=$('story'),h='',i;
- var arr=S.log.slice(-160);
+ var box=$('story');if(!box)return;
+ var h='',i;
+ var talk=!!(S.talk&&DLG_DATA[S.talk.k]),ended=!!S.ended;
+ /* v39 規則：不交談時只留三行近事，其餘收進「江湖紀事」；交談時放寬到十二行 */
+ var n=ended?60:(talk?12:3);
+ var arr=S.log.slice(-n);
+ if(!ended&&!talk){
+  h+='<div class="fd-h" onclick="showLog()"><span>江湖紀事</span><b>'+S.log.length+'</b><em>展開</em></div>';
+ }
  for(i=0;i<arr.length;i++){
   var e=arr[i];
   if(e.cls==='talk'){h+='<div class="talk"><b>'+esc(e.who)+'</b><span>'+esc(e.text)+'</span></div>';continue;}
   if(e.cls==='scene')h+='<div class="scene-h">'+esc(e.text)+(e.vol?'<em>'+esc(e.vol)+'</em>':'')+'</div>';
   else h+='<div class="'+e.cls+'">'+esc(e.text)+'</div>';
  }
- if(S.ended){
+ if(ended){
   var st=S.ended;
   h+='<div class="ending"><div class="k">'+esc(st.k)+'</div><div class="t">'+esc(st.t)+'</div>';
   for(i=0;i<st.p.length;i++)h+='<p>'+esc(st.p[i])+'</p>';
   h+='<div class="rank">'+esc(st.rank)+'</div>';
   h+='<div class="sum">暗流：時鐘 '+((S.dark&&S.dark.c)||0)+'／6 · 線索 '+((S.dark&&S.dark.cl)||0)+' 條 · 信任 '+((S.dark&&S.dark.tr)||5)+' · 底氣 '+((S.dark&&S.dark.nv)||5)+'</div>';
   h+='<div class="sum">終局：體力 '+Math.round(S.sta)+' · 力量 '+S.attrs.li+' · 根骨 '+S.attrs.gu+' · 身法 '+S.attrs.shen+' · 內力 '+S.attrs.nei+' · 悟性 '+S.attrs.wu+' · 聲望 '+S.fame+'</div>';
-  h+='<button class="btn-main" onclick="restartGame()">重 走 一 遍</button></div>';
+  h+='</div>';
  }
  box.innerHTML=h;box.scrollTop=box.scrollHeight;
+}
+
+/* v39 · 紀事全本：點折條才開 */
+function showLog(){
+ if(!S)return;
+ var h='',arr=S.log.slice(-400),i;
+ for(i=0;i<arr.length;i++){
+  var e=arr[i];
+  if(e.cls==='talk'){h+='<div class="talk"><b>'+esc(e.who)+'</b><span>'+esc(e.text)+'</span></div>';continue;}
+  if(e.cls==='scene')h+='<div class="scene-h">'+esc(e.text)+(e.vol?'<em>'+esc(e.vol)+'</em>':'')+'</div>';
+  else h+='<div class="'+e.cls+'">'+esc(e.text)+'</div>';
+ }
+ openModal('江 湖 紀 事',h);
+}
+
+/* v39 · 場景牌：此間有誰、有什麼，一句話說完 */
+function bdHereText(sc,here){
+ var t='';
+ try{
+  var I=(typeof sc.intro==='function')?sc.intro(S):sc.intro;
+  if(I&&I.length){for(var q=I.length-1;q>=0;q--){var ln=String(I[q]);if(ln.indexOf('【')!==0){t=ln;break;}}}
+ }catch(e){}
+ if(here&&here.length){
+  var nm=[];for(var i=0;i<here.length&&i<4;i++)nm.push(here[i].name);
+  t=(here.length>1?'此間有 ':'此間只有 ')+nm.join('、')+'。'+(t?'　'+t:'');
+ }
+ return t||'此間無人，只有你自己的腳步。';
+}
+
+/* v39 · 版面：不交談就只給場景牌；交談或結局才讓選項區露出來 */
+function uiMode(){
+ if(!S)return;
+ var talk=!!(S.talk&&DLG_DATA[S.talk.k]),ended=!!S.ended;
+ var b=$('board'),c=$('choices'),f=$('story');
+ var ob=$('objBar');if(ob)ob.style.display=ended?'none':'flex';
+ if(b)b.style.display=(talk||ended)?'none':'block';
+ if(c)c.style.display=(talk||ended)?'block':'none';
+ if(f)f.className=ended?'feed full':(talk?'feed talk':'feed');
 }
 
 var _ACTS=[];
@@ -3344,7 +3429,8 @@ function actCat(a){
  return '異';
 }
 function renderChoices(){
- var box=$('choices');
+ /* v39 規則：結局時選項回到下方面板，其餘時候都寫進場景牌 */
+ var box=(S.ended?($('choices')||$('board')):($('board')||$('choices')));
  if(S.talk&&DLG_DATA[S.talk.k]){renderTalk();return;}
  if(S.ended){
   box.innerHTML='<button class="choice" onclick="restartGame()"><span class="txt">重走一遍江湖</span><span class="cost">新的命格</span></button>';
@@ -3353,7 +3439,7 @@ function renderChoices(){
  var all=sceneActs(),items=[],i;
  dEnsure(S);
  if(S.dark.t<=0){
-  var box0=$('choices');
+  var box0=$('board')||$('choices');
   box0.innerHTML='<div class="dlg-h">今日的時候用盡了</div>'
    +'<button class="choice" data-rest="1"><span class="txt">找個避風處靠一夜（體力 +8、日 +1）</span><span class="cost">暗流 +1</span></button>'
    +'<button class="choice" data-late="1" '+(S.sta>10?'':'disabled')+'><span class="txt">再撐一更（時間 +3、體力 −8）</span><span class="cost">暗流 +1</span></button>';
@@ -3416,7 +3502,7 @@ function renderChoices(){
  }
  for(i=0;i<_NPCHERE.length&&i<3;i++){
   var qn=_NPCHERE[i];
-  items.unshift({a:{label:'與'+qn.name+'說兩句'+((S.flags['nc_'+qn.id+'_'+S.dark.day])?'｜今日已談':''),_npc:qn.id,cost:1},idx:-40-i,ok:!(S.flags['nc_'+qn.id+'_'+S.dark.day]),why:'今日已談',cat:'人'});
+  items.unshift({a:{label:'與'+qn.name+'閒談兩句'+((S.flags['nc_'+qn.id+'_'+S.dark.day])?'｜今日已談':''),_npc:qn.id,cost:1},idx:-40-i,ok:!(S.flags['nc_'+qn.id+'_'+S.dark.day]),why:'今日已談',cat:'人'});
  }
  /* v33 · 熟到某個地步，才可以問他一句私話（每日每人一次） */
  for(i=0;i<_NPCHERE.length&&i<3;i++){
@@ -3425,19 +3511,27 @@ function renderChoices(){
   var pdone=!!S.flags['pc_'+zn.id+'_'+S.dark.day];
   items.unshift({a:{label:'問'+zn.name+'一句私話'+(pdone?'｜今日已問':''),_npc:zn.id},idx:-100-i,ok:!pdone,why:'今日已問',cat:'人'});
  }
- var order=[['查','查　探'],['囊','行　囊'],['異','異　聞'],['人','人　情'],['常','生　計'],['走','走　動']];
+ var bsc=SCENES[S.scene]||SCENES.miao;
+ /* v39 規則：先說此間有誰，再分「人／事／查／異／囊／走」列成方塊 */
+ var order=[['人','此間的人'],['常','可做的事'],['查','可打聽的事'],['異','跡象'],['囊','行囊'],['走','出路']];
  var h='';
+ if(!S.talk){
+  h+='<div class="bd-h"><span class="n">'+esc(bsc.name)+'</span><span class="v">'+esc(bsc.vol)+'</span>'+(MAPNODES[S.scene]&&MAPNODES[S.scene].region?'<span class="rg">'+esc(MAPNODES[S.scene].region)+'</span>':'')+'</div>';
+  h+='<div class="bd-here">'+esc(bdHereText(bsc,_NPCHERE))+'</div>';
+ }
  for(var g=0;g<order.length;g++){
   var grp=[];
   for(i=0;i<items.length;i++){if(items[i].cat===order[g][0])grp.push(items[i]);}
   if(!grp.length)continue;
-  h+='<div class="grp-h">'+order[g][1]+'<i></i></div>';
+  h+='<div class="bd-g"><h4>'+order[g][1]+'<i></i></h4><div class="tiles">';
   for(i=0;i<grp.length;i++){
    var it=grp[i];var aa=it.a;
-   h+='<button class="choice" data-act="'+it.idx+'" '+(it.ok?'':'disabled')+'>';
-   h+='<span class="txt">'+esc(aa.label)+(it.ok?'':'<span class="why">'+esc(it.why)+'</span>')+'</span>';
-   h+='<span class="cost">'+(aa._tip?aa._tip:(aa.cost?('體力 −'+aa.cost):'不耗'))+'</span></button>';
+   var wd=(it.cat==='走'||String(aa.label).length>=14);
+   h+='<button class="tile'+(wd?' wide':'')+'" data-act="'+it.idx+'" '+(it.ok?'':'disabled')+'>';
+   h+='<span class="tl">'+esc(aa.label)+'</span>';
+   h+='<span class="cv">'+(it.ok?(aa._tip?aa._tip:(aa.cost?('體力 −'+aa.cost):'—')):esc(it.why))+'</span></button>';
   }
+  h+='</div></div>';
  }
  if(!h)h='<div class="sys">此地已無可為。往別處去吧。</div>';
  box.innerHTML=h;
@@ -4753,7 +4847,7 @@ var NPC_DATA = [{"id": "p001", "name": "李有慶", "title": "樵夫", "scene": 
    n2a:{say:p.heart,ch:[{t:'記下了。'}]},
    n2b:{say:p.chat,ch:[{t:'點了點頭。'}]}};
   for(var i=0;i<sc.actions.length;i++){if(sc.actions[i]&&sc.actions[i]._npc===p.id)return;}
-  sc.actions.push({label:'與'+p.name+'說幾句（'+p.title+'）',cost:1,cat:'人',_npc:p.id,
+  sc.actions.push({label:'與'+p.name+'細談（'+p.title+'）',cost:1,cat:'人',_npc:p.id,
    hide:function(s){return !!s.talk;},
    run:function(s){startDialog(p.id);}});
  });
@@ -6375,6 +6469,7 @@ var TOKEN={
    ending(s,'zhishou');
   }});
 })();
+
 
 </script>
 </body>
