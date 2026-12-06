@@ -367,6 +367,7 @@ body{display:flex;justify-content:center}
 
 
 
+
 'use strict';
 /* ========== 常量 ========== */
 var ATTRS=[['li','力量'],['gu','根骨'],['shen','身法'],['nei','內力'],['wu','悟性']];
@@ -1403,8 +1404,8 @@ SCENES.miao={
   {label:'拾起地上那枚銅錢',cost:1,hide:function(s){return !!s.flags.coin;},
    run:function(s){s.flags.coin=1;s.items['沈字銅錢']=1;
     say(s,'銅錢被雨水泡得發烏，錢緣上刻著一個「沈」字。你把它收進懷裡，指腹上留下一道綠鏽。');}},
-  {label:'倚著供桌調息',cost:0,hide:function(s){return (s.flags.rest_miao||0)>=2;},
-   run:function(s){s.flags.rest_miao=(s.flags.rest_miao||0)+1;s.sta=Math.min(s.staMax,s.sta+10);
+  {label:'倚著供桌調息',cost:0,hide:function(s){return restCount(s,'miao')>=2;},
+   run:function(s){restMark(s,'miao');s.sta=Math.min(s.staMax,s.sta+10);
     say(s,'你閉眼數息。雨聲很遠，血在耳邊很近。');gain(s,'體力 +10');}},
   {label:'等天亮，推門離去',cost:3,run:function(s){gotoScene(s,'dawn');}}
  ]
@@ -1499,8 +1500,8 @@ SCENES.suburb={
    run:function(s){gotoScene(s,'wild');}},
   {label:'北上，往玄天劍宗',cost:6,req:function(s){return s.sta>=15?true:'體力不足，北境三千里雪，走不到。';},
    run:function(s){gotoScene(s,'sword');}},
-  {label:'在樹下調息',cost:0,hide:function(s){return (s.flags.rest_sub||0)>=2;},
-   run:function(s){s.flags.rest_sub=(s.flags.rest_sub||0)+1;s.sta=Math.min(s.staMax,s.sta+6);gain(s,'體力 +6');}},
+  {label:'在樹下調息',cost:0,hide:function(s){return restCount(s,'sub')>=2;},
+   run:function(s){restMark(s,'sub');s.sta=Math.min(s.staMax,s.sta+6);gain(s,'體力 +6');}},
   {label:'與歇腳的貨郎說會話',cost:1,hide:function(s){return !cdReady(s,'subTalk',1);},
    run:function(s){cdUse(s,'subTalk');moodTo(s,3);s.pot+=5;
     say(s,'貨郎把擔子放下，一邊喝水一邊數落：「城裡近來查紙查得凶，連包糖的紙都要收。」');
@@ -1564,8 +1565,8 @@ SCENES.shen={
   {label:'前往金陵市集',cost:2,run:function(s){gotoScene(s,'market');}},
   {label:'去秦淮河畔的聽雨樓',cost:3,run:function(s){gotoScene(s,'teahouse');}},
   {label:'到後園走走',cost:0,run:function(s){gotoScene(s,'garden');}},
-  {label:'在偏房歇一夜',cost:0,hide:function(s){return (s.flags.rest_shen||0)>=2;},
-   run:function(s){s.flags.rest_shen=(s.flags.rest_shen||0)+1;s.sta=Math.min(s.staMax,s.sta+12);gain(s,'體力 +12');}}
+  {label:'在偏房歇一夜',cost:0,hide:function(s){return restCount(s,'shen')>=2;},
+   run:function(s){restMark(s,'shen');s.sta=Math.min(s.staMax,s.sta+12);gain(s,'體力 +12');}}
  ]
 };
 
@@ -1639,8 +1640,8 @@ SCENES.market={
    run:function(s){s.silver-=4;s.items['詩箋']=(s.items['詩箋']||0)+1;gain(s,'得【詩箋】');}},
   {label:'在糖鋪買一包糖（一兩）',cost:0,hide:function(s){return s.silver<1;},
    run:function(s){s.silver-=1;s.items['糖包']=(s.items['糖包']||0)+1;gain(s,'得【糖包】');}},
-  {label:'在茶棚歇腳',cost:0,hide:function(s){return (s.flags.rest_market||0)>=2;},
-   run:function(s){s.flags.rest_market=(s.flags.rest_market||0)+1;s.sta=Math.min(s.staMax,s.sta+10);gain(s,'體力 +10');}},
+  {label:'在茶棚歇腳',cost:0,hide:function(s){return restCount(s,'market')>=2;},
+   run:function(s){restMark(s,'market');s.sta=Math.min(s.staMax,s.sta+10);gain(s,'體力 +10');}},
   {label:'在牆根擺張小桌，替人寫信',cost:3,hide:function(s){return !cdReady(s,'write_letter',1);},
    req:function(s){return s.attrs.wu>=3?true:'字寫不成句（悟性需 3）。';},
    run:function(s){cdUse(s,'write_letter');s.flags.writeLetter=1;var t=(s.day||1)%3;
@@ -1814,8 +1815,8 @@ SCENES.wild={
     gotoScene(s,'guru');}},
   {label:'循碑前小路，入谷拜見毒師',cost:5,run:function(s){gotoScene(s,'guru');}},
   {label:'退回金陵市集',cost:5,run:function(s){gotoScene(s,'market');}},
-  {label:'在碑前調息避瘴',cost:0,hide:function(s){return (s.flags.rest_wild||0)>=2;},
-   run:function(s){s.flags.rest_wild=(s.flags.rest_wild||0)+1;s.sta=Math.min(s.staMax,s.sta+8);gain(s,'體力 +8');}}
+  {label:'在碑前調息避瘴',cost:0,hide:function(s){return restCount(s,'wild')>=2;},
+   run:function(s){restMark(s,'wild');s.sta=Math.min(s.staMax,s.sta+8);gain(s,'體力 +8');}}
  ]
 };
 
@@ -1880,8 +1881,8 @@ SCENES.guru={
     gain(s,'地級奇遇 · 帶她出谷 —— 蘇挽同行，終局替你擋一次死');}},
   {label:'留下來，接這座藥廬',cost:3,hide:function(s){return !s.flags.gq3;},
    run:function(s){ending(s,'duguzhu');}},
-  {label:'在藥爐邊打坐',cost:0,hide:function(s){return (s.flags.rest_guru||0)>=2;},
-   run:function(s){s.flags.rest_guru=(s.flags.rest_guru||0)+1;s.sta=Math.min(s.staMax,s.sta+8);gain(s,'體力 +8');}},
+  {label:'在藥爐邊打坐',cost:0,hide:function(s){return restCount(s,'guru')>=2;},
+   run:function(s){restMark(s,'guru');s.sta=Math.min(s.staMax,s.sta+8);gain(s,'體力 +8');}},
   {label:'告辭，退回谷口',cost:2,run:function(s){gotoScene(s,'wild');}}
  ].concat(romanceActs('su')).concat([mapAct()])
 };
@@ -1949,8 +1950,8 @@ SCENES.sword={
    run:function(s){gotoScene(s,'gang');}},
   {label:'南下，往京師',cost:7,req:function(s){return (s.flags.liuHeart||s.flags.motherClue)&&(s.fame>=15||s.flags.fenglingCard)?true:'需換防證據或身世線索，且聲望≥15（或有聽雨樓的鈴）。';},
    run:function(s){gotoScene(s,'capital');}},
-  {label:'在客院歇息',cost:0,hide:function(s){return (s.flags.rest_sword||0)>=2;},
-   run:function(s){s.flags.rest_sword=(s.flags.rest_sword||0)+1;s.sta=Math.min(s.staMax,s.sta+10);gain(s,'體力 +10');}}
+  {label:'在客院歇息',cost:0,hide:function(s){return restCount(s,'sword')>=2;},
+   run:function(s){restMark(s,'sword');s.sta=Math.min(s.staMax,s.sta+10);gain(s,'體力 +10');}}
  ].concat(romanceActs('liu')).concat([mapAct()])
 };
 
@@ -2015,8 +2016,8 @@ SCENES.gang={
     say(s,'帳後有人壓著嗓子說話。「鹽引的事，上頭已經點頭。」「那沈家的寡婦呢？」「等她自己走進洞房，就不用我們動手了。」');
     say(s,'「毒師谷那味藥，記得留一份。劍宗那邊換防，還要靠它。」');
     gain(s,'玄級奇遇 · 帳後密談 —— 潛能+20，得知鹽引與毒藥的交易');}},
-  {label:'在客房調息',cost:0,hide:function(s){return (s.flags.rest_gang||0)>=2;},
-   run:function(s){s.flags.rest_gang=(s.flags.rest_gang||0)+1;s.sta=Math.min(s.staMax,s.sta+11);gain(s,'體力 +11');}}
+  {label:'在客房調息',cost:0,hide:function(s){return restCount(s,'gang')>=2;},
+   run:function(s){restMark(s,'gang');s.sta=Math.min(s.staMax,s.sta+11);gain(s,'體力 +11');}}
  ]
 };
 
@@ -2077,8 +2078,8 @@ SCENES.capital={
     say(s,'老漢守著一車炭，臉熏得比炭還黑。他說：「京裡的規矩，近來又多了一條：紙要登記。」');
     say(s,'「登記了才好燒。」他往城門裡努了努嘴，「夜裡你看那幾輛馬車，進去的都是空的，出來都壓得低。」');
     gain(s,'心情 +3、潛能 +6');}},
-  {label:'在客棧歇一夜',cost:0,hide:function(s){return (s.flags.rest_cap||0)>=2;},
-   run:function(s){s.flags.rest_cap=(s.flags.rest_cap||0)+1;s.sta=Math.min(s.staMax,s.sta+10);gain(s,'體力 +10');}}
+  {label:'在客棧歇一夜',cost:0,hide:function(s){return restCount(s,'cap')>=2;},
+   run:function(s){restMark(s,'cap');s.sta=Math.min(s.staMax,s.sta+10);gain(s,'體力 +10');}}
  ]
 };
 
@@ -2126,8 +2127,8 @@ SCENES.oldhouse={
     say(s,'老婦說她不是柳家的下人，是隔壁的。「柳家出事那夜，我在牆那頭聽見有人往井裡丟東西。」');
     say(s,'「丟了一夜。」她把菜梗掐斷，「天亮時井水是黑的。過了三年才清。」');
     gain(s,'心情 +5、潛能 +6');}},
-  {label:'在門檻上坐一會',cost:0,hide:function(s){return (s.flags.rest_oh||0)>=2;},
-   run:function(s){s.flags.rest_oh=(s.flags.rest_oh||0)+1;s.sta=Math.min(s.staMax,s.sta+5);moodTo(s,3);gain(s,'體力 +5');}}
+  {label:'在門檻上坐一會',cost:0,hide:function(s){return restCount(s,'oh')>=2;},
+   run:function(s){restMark(s,'oh');s.sta=Math.min(s.staMax,s.sta+5);moodTo(s,3);gain(s,'體力 +5');}}
  ].concat([mapAct()])
 };
 
@@ -2174,8 +2175,8 @@ SCENES.post={
     say(s,'最底下壓著一封，火漆上是個「韓」字，收信人寫「京畿清字堂」。拆開，裡面只有半張鹽引，和一句：「貨已到，人不留。」');
     var c=codexNext(s,1);if(c.length)gain(s,'地級奇遇 · 壓在箱底的那一封 —— 潛能+35、紙譜《'+c[0]+'》');
     else gain(s,'地級奇遇 · 壓在箱底的那一封 —— 潛能+35');}},
-  {label:'在牆根下坐一會',cost:0,hide:function(s){return (s.flags.rest_post||0)>=2;},
-   run:function(s){s.flags.rest_post=(s.flags.rest_post||0)+1;s.sta=Math.min(s.staMax,s.sta+5);gain(s,'體力 +5');}},
+  {label:'在牆根下坐一會',cost:0,hide:function(s){return restCount(s,'post')>=2;},
+   run:function(s){restMark(s,'post');s.sta=Math.min(s.staMax,s.sta+5);gain(s,'體力 +5');}},
   {label:'與餵馬的老卒說會話',cost:1,hide:function(s){return !cdReady(s,'post_talk',1);},
    run:function(s){cdUse(s,'post_talk');moodTo(s,5);s.pot+=6;
     say(s,'老卒一條腿是木頭的，餵馬時總先摸摸馬脖子。他說這驛站十八年前燒過一次，燒的是信房。');
@@ -2224,8 +2225,8 @@ SCENES.porridge={
     say(s,'老僧的袈裟補了七塊，手背上全是燙疤。他說這棚子搭了二十年，年年冬天都不拆。');
     say(s,'「每年冬裡都有人來，不喝粥，只問一個名字。」他把勺子靠在鍋沿，「我記不住那麼多名字。我只記得他問的時候，手在抖。」');
     gain(s,'心情 +5、潛能 +6');}},
-  {label:'在棚下歇一會',cost:0,hide:function(s){return (s.flags.rest_port||0)>=2;},
-   run:function(s){s.flags.rest_port=(s.flags.rest_port||0)+1;s.sta=Math.min(s.staMax,s.sta+6);gain(s,'體力 +6');}},
+  {label:'在棚下歇一會',cost:0,hide:function(s){return restCount(s,'port')>=2;},
+   run:function(s){restMark(s,'port');s.sta=Math.min(s.staMax,s.sta+6);gain(s,'體力 +6');}},
  ].concat([mapAct()])
 };
 
@@ -2420,8 +2421,9 @@ SCENES.escort={
   {id:'e3',lv:'黃',name:'十八趟鏢',cond:'累計押鏢三次，且從未失手',reward:'《鐵橋手》、力量+2',done:function(s){return !!s.skills['鐵橋手'];}}
  ],
  actions:[
-  {label:'押一趟鏢（往來兩日）',cost:7,
-   run:function(s){
+  {label:'押一趟鏢（往來兩日）',cost:4,
+   hide:function(s){return !cdReady(s,'esc_trip',1);},
+   run:function(s){cdUse(s,'esc_trip');
     s.flags.trips=(s.flags.trips||0)+1;
     var pay=12+(s.flags.fortune?4:0)+(s.flags.abacus?2:0)+(s.flags.trips>=3?6:0);
     if(s.attrs.li+s.attrs.gu>=6||s.fav.han>=30){
@@ -3224,8 +3226,11 @@ function act(a){
  /* v28 · 同行：費力的活她替你分擔一點；但兩個人走動，比一個人惹眼 */
  var pc=(a.cost||0);
  if(S.comp&&pc>=3)pc=pc-1;
+ var _sta0=S.sta;
  S.sta-=pc;
  a.run(S);
+ /* v40 規則：標示多少就扣多少，run 內的追加損傷最多再 2 點，避免「寫 −2 實掉 10」 */
+ if(S.sta<_sta0-(pc+2))S.sta=_sta0-(pc+2);
  if(S.scene!==prevScene&&S.dark.t>0)dTide(S,1,'你換了地方，有人跟著換了地方。');
  /* v28 · 兩人同行，換地方時多一雙眼睛認得出來 */
  if(S.scene!==prevScene&&S.comp&&S.dark.t>0)dTide(S,1,'她跟在你半步之後。有人看得出她不是本地走路的樣子。');
@@ -3391,6 +3396,7 @@ function bdHereText(sc,here){
   var nm=[];for(var i=0;i<here.length&&i<4;i++)nm.push(here[i].name);
   t=(here.length>1?'此間有 ':'此間只有 ')+nm.join('、')+'。'+(t?'　'+t:'');
  }
+ if(S&&S.sta<=12)t=(t?t+'　':'')+'你身上的力氣只剩一點，走兩步就要扶牆。';
  return t||'此間無人，只有你自己的腳步。';
 }
 
@@ -4951,13 +4957,25 @@ function dSummary(s){
  s.log.push({cls:'gain',text:'第 '+s.day+' 日 · 存檔摘要'});
  say(s,'已得線索 '+s.dark.cl+' 條；底氣 '+s.dark.nv+'／10，信任 '+s.dark.tr+'／10；暗流 '+s.dark.c+'／6，尚有 '+(TIDE_MAX-s.dark.c)+' 格。');
 }
+
+/* ===== v40 · 調息改為「每日兩次」：原先計數一生只加兩次，等於全遊戲沒有補給 ===== */
+function restCount(s,key){
+ var d=s.day||1;
+ return s.flags['rd_'+key+'_'+d]||0;
+}
+function restMark(s,key){
+ var d=s.day||1;
+ s.flags['rd_'+key+'_'+d]=(s.flags['rd_'+key+'_'+d]||0)+1;
+}
 function dRest(s){
  dEnsure(s);
  s.day++;
  s.dark.t=DAY_TIME;
- s.sta=Math.min(s.staMax,s.sta+8);
- moodTo(s,4);
+ var _rec=Math.max(18,Math.round(s.staMax*0.26));
+ var _b4=s.sta;s.sta=Math.min(s.staMax,s.sta+_rec);
+ moodTo(s,6);
  say(s,'你找了個避風的地方靠了一夜。醒來時天還沒亮，街上有人推車經過。');
+ gain(s,'睡一夜 · 體力 +'+(s.sta-_b4)+'（'+Math.round(s.sta)+'／'+s.staMax+'）');
  dTide(s,1,'拖延也會被記帳。');
 }
 /* P0-1 改：觀察／打聽／試探，暗流、成功率、產出、失敗後果四項全部不同 */
@@ -6470,6 +6488,20 @@ var TOKEN={
   }});
 })();
 
+/* ===== v40 · 體力經濟：單一動作最多 4 點；人情類最多 2 點 =====
+   理由：一日八更，動作均值 2.2 點（約 17.6／日），卻只回 8，變成必死。
+   現在重活 4 點＝一日全做重活（32）才會透支；說話、探望一類壓到 2 點。 */
+(function(){
+ var cv=0,ci=0;
+ Object.keys(SCENES).forEach(function(id){
+  var a=SCENES[id].actions||[];
+  for(var i=0;i<a.length;i++){
+   var t=a[i];if(!t||typeof t.cost!=='number')continue;
+   if(t.cost>4){t.cost=4;cv++;}
+   if(t.cat==='人'&&t.cost>2){t.cost=2;ci++;}
+  }
+ });
+})();
 
 </script>
 </body>
